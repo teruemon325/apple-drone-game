@@ -1,0 +1,29 @@
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=M+PLUS+Rounded+1c:wght@400;700;800&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Fredoka", "M PLUS Rounded 1c", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Fredoka", ui-monospace, SFMono-Regular, monospace;
+}
+
+body {
+  @apply bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 text-zinc-800 overflow-hidden select-none;
+  font-family: var(--font-sans);
+}
+
+canvas {
+  @apply block w-full h-full;
+  image-rendering: auto;
+}
+
+.glass-panel {
+  @apply bg-white/95 backdrop-blur-md border-2 border-amber-300/90 rounded-2xl shadow-md;
+}
+
+.agri-gradient {
+  background: radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.22) 0%, rgba(0, 0, 0, 0.2) 100%);
+}
+
+.child-button {
+  @apply px-8 py-3.5 bg-gradient-to-b from-orange-400 to-orange-500 hover:from-orange-500 hover:to-orange-600 text-white rounded-full font-bold text-xl sm:text-2xl shadow-[0_5px_0_0_rgba(194,65,12,1),0_10px_20px_rgba(194,65,12,0.28)] active:shadow-none active:translate-y-[5px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-300;
+}

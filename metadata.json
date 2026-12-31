@@ -1,0 +1,8 @@
+{
+  "name": "Apple",
+  "description": "カッコいいドローンで、りんごをむしさんからまもるゲームだよ！にこにこ農園をまもってね。",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
