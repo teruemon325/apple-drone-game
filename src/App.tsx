@@ -3717,7 +3717,7 @@ export default function App() {
                 {/* Illustrated Orchard Hero Backdrop (Apples, Drone & Bugs) */}
                 <img
                   src={titleBackdropUrl}
-                  alt="りんごとドローンと虫たちのにこにこ農園"
+                  alt="りんごとドローンと虫たちのわくわくハイテク農園"
                   referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover"
                 />
@@ -3731,18 +3731,18 @@ export default function App() {
                   className="relative z-10 flex flex-col items-center gap-1"
                 >
                   <p className="inline-block px-3 py-0.5 rounded-full bg-emerald-700/95 border border-white/85 text-[10px] sm:text-xs font-extrabold tracking-wider text-white shadow-md">
-                    にこにこ農園まもりゲーム
+                    わくわくハイテク農園
                   </p>
                   <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] mt-0.5 flex flex-col items-center">
                     <span className="block text-red-500 [text-shadow:2.5px_0_0_#fff,-2.5px_0_0_#fff,0_2.5px_0_#fff,0_-2.5px_0_#fff,2px_2px_0_#fff,-2px_2px_0_#fff,2px_-2px_0_#fff,-2px_-2px_0_#fff,0_5px_0_rgba(127,29,29,0.9),0_7px_10px_rgba(15,23,42,0.3)]">
-                      りんご
+                      りんご畑へ
                     </span>
                     <span className="block text-emerald-600 [text-shadow:2.5px_0_0_#fff,-2.5px_0_0_#fff,0_2.5px_0_#fff,0_-2.5px_0_#fff,2px_2px_0_#fff,-2px_2px_0_#fff,2px_-2px_0_#fff,-2px_-2px_0_#fff,0_5px_0_rgba(6,78,59,0.95),0_7px_10px_rgba(15,23,42,0.3)]">
-                      キャッチ！
+                      ドローン出動！
                     </span>
                   </h1>
                   <p className="text-slate-900 font-black text-xs sm:text-sm [text-shadow:1.5px_0_0_#fff,-1.5px_0_0_#fff,0_1.5px_0_#fff,0_-1.5px_0_#fff,1.5px_1.5px_0_#fff,-1.5px_1.5px_0_#fff,1.5px_-1.5px_0_#fff,-1.5px_-1.5px_0_#fff,0_2px_4px_rgba(15,23,42,0.22)]">
-                    ドローンで虫をやっつけよう！
+                    ドローンでりんご畑を守ろう！
                   </p>
 
                   {/* Crisp High-Contrast Rank & Score Card */}
@@ -4010,7 +4010,7 @@ export default function App() {
                   {isGrandFinale ? (
                     <>表もうらも最後まで守りきったよ！きみは最強のパイロット！</>
                   ) : isSurfaceFinale ? (
-                    <>にこにこ農園の1年を守りきったよ！手ごわい「うらステージ」出現！</>
+                    <>わくわくハイテク農園の1年を守りきったよ！手ごわい「うらステージ」出現！</>
                   ) : (
                     <>{STAGES_JP[gameState.stage]} を守りきったよ！</>
                   )}
@@ -4059,7 +4059,7 @@ export default function App() {
                     <div className="mt-0.5 text-[10px] font-bold text-zinc-600 tabular-nums">
                       {nextPilotRank
                         ? `つぎの「${nextPilotRank.emoji} ${nextPilotRank.title}」まで あと${(nextPilotRank.minScore - totalScore).toLocaleString()}点`
-                        : '最高ランク達成！にこにこ農園の最強パイロット！'}
+                        : '最高ランク達成！わくわくハイテク農園の最強パイロット！'}
                     </div>
                   </div>
                 </div>

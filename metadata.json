@@ -1,6 +1,6 @@
 {
-  "name": "Apple",
-  "description": "カッコいいドローンで、りんごをむしさんからまもるゲームだよ！にこにこ農園をまもってね。",
+  "name": "りんご畑へドローン出動！",
+  "description": "わくわくハイテク農園で、農業支援AIロボットのテルボといっしょに、ドローンでりんご畑を守ろう！",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

@@ -56,7 +56,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
               </h2>
             </div>
             <span className="text-[11px] sm:text-xs font-extrabold bg-white/20 px-2.5 py-1 rounded-xl shrink-0">
-              りんごキャッチ！
+              りんご畑へドローン出動！
             </span>
           </div>
           <p className="text-[11px] sm:text-xs font-bold text-emerald-50 mt-0.5">
@@ -261,7 +261,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
               <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-xl p-3 space-y-1.5">
                 <h3 className="text-xs sm:text-sm font-extrabold text-emerald-800 flex items-center gap-1.5">
                   <ShoppingBag className="w-4 h-4 text-emerald-600 shrink-0" />
-                  にこにこ農園ショップ
+                  わくわくハイテク農園ショップ
                 </h3>
                 <p className="text-[11px] sm:text-xs font-bold text-zinc-700 leading-relaxed">
                   集めた果物（🍎）は <span className="text-rose-600 font-extrabold">ゲームオーバーになっても残る</span> よ！

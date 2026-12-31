@@ -386,7 +386,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                 {!imgFailed.peace ? (
                   <motion.img
                     src={peaceOrchardUrl}
-                    alt="あらしが晴れて虹が出たにこにこ農園とドローン"
+                    alt="あらしが晴れて虹が出たわくわくハイテク農園とドローン"
                     referrerPolicy="no-referrer"
                     onError={() => setImgFailed(prev => ({ ...prev, peace: true }))}
                     initial={{ scale: 1.08 }}
@@ -397,7 +397,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-6">
                     <span className="text-6xl">🌈🍎🌳</span>
-                    <span className="text-sm font-bold text-white">にこにこ農園に朝日がもどった！</span>
+                    <span className="text-sm font-bold text-white">わくわくハイテク農園に朝日がもどった！</span>
                   </div>
                 )}
                 <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/75 via-slate-950/25 to-transparent" />
@@ -416,7 +416,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                   あらしが はれて、にじが出た！
                 </h2>
                 <p className="text-xs sm:text-sm font-bold text-zinc-700 leading-relaxed">
-                  大魔王ドラゴンをたおし、にこにこ農園に あたたかい朝日がもどってきたよ！
+                  大魔王ドラゴンをたおし、わくわくハイテク農園に あたたかい朝日がもどってきたよ！
                   春から冬、そしてふしぎなうらの世界まで、きみのドローンが農園を守りぬいたんだ！
                 </p>
               </div>
@@ -569,7 +569,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
               {!imgFailed.starry && (
                 <img
                   src={starryFinaleUrl}
-                  alt="花火があがる星空のにこにこ農園"
+                  alt="花火があがる星空のわくわくハイテク農園"
                   referrerPolicy="no-referrer"
                   onError={() => setImgFailed(prev => ({ ...prev, starry: true }))}
                   className="absolute inset-0 w-full h-full object-cover"
@@ -582,7 +582,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                 <div className="shrink-0 flex items-center justify-between gap-2">
                   <div className="text-left">
                     <p className="text-[11px] sm:text-xs font-bold text-amber-200">
-                      にこにこ農園 お祝いフィナーレ
+                      わくわくハイテク農園 お祝いフィナーレ
                     </p>
                     <h2 className="text-xl sm:text-2xl font-extrabold text-white drop-shadow">
                       おめでとう！完全クリア！
@@ -602,7 +602,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                 <div className="shrink-0 bg-gradient-to-b from-amber-50 via-white to-amber-50 text-zinc-900 rounded-2xl p-3.5 sm:p-5 shadow-2xl border-[3px] border-amber-400 text-center">
                   <div className="flex items-center justify-center gap-1.5 text-amber-700 text-[11px] sm:text-xs font-extrabold tracking-wider mb-1">
                     <Award className="w-4 h-4 shrink-0 text-amber-500" />
-                    <span>にこにこ農園 ヒーロー認定証</span>
+                    <span>わくわくハイテク農園 ヒーロー認定証</span>
                     <Award className="w-4 h-4 shrink-0 text-amber-500" />
                   </div>
 
@@ -675,7 +675,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                     遊んでくれて ありがとう！
                   </p>
                   <p className="text-[11px] font-bold text-white/75 tracking-widest">
-                    りんごキャッチ！ — THE END
+                    りんご畑へドローン出動！ — THE END
                   </p>
                 </div>
               </div>

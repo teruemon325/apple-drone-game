@@ -203,7 +203,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
             <div className="flex items-center gap-1.5 min-w-0">
               <ShoppingBag className="w-5 h-5 shrink-0" />
               <h2 className="text-base sm:text-xl font-extrabold truncate">
-                にこにこ農園ショップ
+                わくわくハイテク農園ショップ
               </h2>
             </div>
             <div className="flex items-center gap-1 bg-white/95 text-rose-600 rounded-xl px-2.5 py-1 shadow-sm shrink-0">
