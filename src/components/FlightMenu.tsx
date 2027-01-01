@@ -2,6 +2,7 @@ import { Coin } from './Coin';
 import { useState, useEffect, useRef } from 'react';
 import { FestivalRanking, FestivalRules, type FestivalStanding } from './Festival';
 import { X, Lock, UsersRound, Volume2, VolumeX, PartyPopper, Swords, MapPinned, SlidersHorizontal } from 'lucide-react';
+import { releaseDate, releases, versionLabel } from '../version';
 import { modes, type Difficulty } from '../balance';
 import { bossSprite } from '../bossArt';
 import { drawDrone } from '../droneArt';
@@ -155,6 +156,15 @@ export function FlightMenu({
               <UsersRound size={20} />ユーザーの切替・記録の控え<span>ひらく</span>
             </button>
             <p className="text-center text-xs text-slate-600">難易度は、ステージと収穫まつりの両方に使うよ。</p>
+            <details className="version-info">
+              <summary>{versionLabel}</summary>
+              {releases.map(r => (
+                <section key={r.version}>
+                  <h3>{r.version}　<small>{releaseDate(r.date)}</small></h3>
+                  <ul>{r.notes.map(note => <li key={note}>・{note}</li>)}</ul>
+                </section>
+              ))}
+            </details>
           </>
         ) : festival ? (
           <><FestivalRules /><FestivalRanking {...standing} fixed /></>

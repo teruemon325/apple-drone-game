@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { versionLabel } from '../version';
 import { ArrowLeft, ChevronRight, Download, FolderOpen, Music, Play, RotateCcw, Settings, Trash2, UserRoundPlus, Volume2, VolumeX } from 'lucide-react';
 import { soundManager } from '../sound';
 import App from '../App';
@@ -210,6 +211,7 @@ export function PlayerLobby({ db }: { db: Storage | null }) {
                   }} />
                 </label>
               )}
+              <p className="text-center text-[11px] text-stone-500">{versionLabel}</p>
             </>
           ) : lastStep && selected ? (
             <>
