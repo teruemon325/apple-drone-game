@@ -156,7 +156,7 @@ export function FlightMenu({
                     onClick={() => select(s)}
                     className="rounded-xl bg-white border-2 border-emerald-100 aria-pressed:border-orange-500 aria-pressed:bg-orange-50 disabled:bg-slate-100 flex flex-col items-center justify-center py-1"
                   >
-                    <span className="text-[10px] text-slate-600">
+                    <span className="text-[11px] text-slate-600">
                       {i + 1} {names[s].split('：')[0]}
                     </span>
                     {open ? (

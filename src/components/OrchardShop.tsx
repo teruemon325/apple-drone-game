@@ -184,7 +184,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
               <span className="text-sm sm:text-base font-extrabold tabular-nums">
                 {fruitBank}
               </span>
-              <span className="text-[10px] sm:text-xs font-bold text-zinc-500">こ</span>
+              <span className="text-xs font-bold text-zinc-500">こ</span>
             </div>
           </div>
 
@@ -246,15 +246,15 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                     <Shield className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs sm:text-sm font-extrabold text-zinc-900">
                         バリア（＋2枚）
                       </span>
-                      <span className="text-[10px] sm:text-xs font-bold text-sky-700 tabular-nums">
+                      <span className="whitespace-nowrap text-xs font-bold text-sky-700 tabular-nums">
                         もち数 {loadout.shieldCharges}/{MAX_SHIELD_CHARGES}
                       </span>
                     </div>
-                    <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
+                    <p className="text-xs font-bold text-zinc-600 leading-snug">
                       {difficulty === 'hard' ? 'たまや体当たりを防ぐよ。赤い帯は1枚でダメージ半減！' : '敵のたまや体当たりを2回まで防ぎ、コンボも守るよ！'}
                     </p>
                   </div>
@@ -289,12 +289,12 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                         アイテムじしゃく
                       </span>
                       {magnetOwned && (
-                        <span className="text-[10px] sm:text-xs font-extrabold text-emerald-700">
+                        <span className="text-xs font-extrabold text-emerald-700">
                           装備中
                         </span>
                       )}
                     </div>
-                    <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
+                    <p className="text-xs font-bold text-zinc-600 leading-snug">
                       機体の上の緑の半円で、落ちてくるアイテムを横に引き寄せるよ。難しいほど範囲は狭いよ！
                     </p>
                   </div>
@@ -319,15 +319,15 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                     <Bomb className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs sm:text-sm font-extrabold text-zinc-900">
                         りんごボム（＋1こ）
                       </span>
-                      <span className="text-[10px] sm:text-xs font-bold text-rose-600 tabular-nums">
+                      <span className="whitespace-nowrap text-xs font-bold text-rose-600 tabular-nums">
                         もち数 {loadout.bombs}/{MAX_BOMBS}
                       </span>
                     </div>
-                    <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
+                    <p className="text-xs font-bold text-zinc-600 leading-snug">
                       {difficulty === 'hard' ? '敵のたまを消して0.5秒間無敵！ ボスには最大HPの4％まで。' : '敵のたまを消すよ。ボスには最大HPの10％まで、最大180ダメージ！'}
                     </p>
                   </div>
@@ -352,15 +352,15 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                     <Bot className="w-5 h-5" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs sm:text-sm font-extrabold text-zinc-900">
                         ミニドローン（＋1機）
                       </span>
-                      <span className="text-[10px] sm:text-xs font-bold text-violet-700 tabular-nums">
+                      <span className="whitespace-nowrap text-xs font-bold text-violet-700 tabular-nums">
                         もち数 {loadout.miniDrones}/{MAX_MINI_DRONES}
                       </span>
                     </div>
-                    <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
+                    <p className="text-xs font-bold text-zinc-600 leading-snug">
                       横について一緒にたまをうってくれる頼れる相棒！
                     </p>
                   </div>
@@ -391,15 +391,15 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                       <Heart className="w-5 h-5 fill-rose-500" />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="text-xs sm:text-sm font-extrabold text-zinc-900">
                           復活ハート（＋1回）
                         </span>
-                        <span className="text-[10px] sm:text-xs font-bold text-rose-600 tabular-nums">
+                        <span className="whitespace-nowrap text-xs font-bold text-rose-600 tabular-nums">
                           のこり {continuesLeft}/{MAX_CONTINUES_CAP}
                         </span>
                       </div>
-                      <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
+                      <p className="text-xs font-bold text-zinc-600 leading-snug">
                         その場から続きを遊べる復活回数が1回ふえるよ！
                       </p>
                     </div>
@@ -440,11 +440,11 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                       <span className="text-xs sm:text-sm font-extrabold text-zinc-900">
                         はじめのパワーUP
                       </span>
-                      <span className="text-[10px] sm:text-xs font-extrabold text-amber-700 tabular-nums">
+                      <span className="text-xs font-extrabold text-amber-700 tabular-nums">
                         現在 Lv.{1 + upgrades.startPowerBonus}スタート
                       </span>
                     </div>
-                    <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
+                    <p className="text-xs font-bold text-zinc-600 leading-snug">
                       毎回ステージ1から強いドローンで出発できるよ！
                     </p>
                   </div>
@@ -487,19 +487,19 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                               {drone.name}
                             </span>
                             {selected && (
-                              <span className="text-[10px] font-extrabold text-emerald-700">
+                              <span className="text-[11px] font-extrabold text-emerald-700">
                                 出撃中
                               </span>
                             )}
                           </div>
-                          <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
+                          <p className="text-xs font-bold text-zinc-600 leading-snug">
                             {drone.perk}
                           </p>
                         </div>
                       </div>
 
                       {drone.id === 'AURORA' && !unlocked ? (
-                        <span className="text-[10px] font-bold text-indigo-800 shrink-0">🔒 全8面クリア</span>
+                        <span className="text-[11px] font-bold text-indigo-800 shrink-0">🔒 全8面クリア</span>
                       ) : unlocked ? (
                         <button
                           type="button"

@@ -1,4 +1,5 @@
 import { drawBoss } from './bossArt';
+import { FIELD_HEIGHT, FIELD_WIDTH } from './renderScale';
 import type { GameStage } from './types';
 export const BOSS_INTRO_MS = 1600;
 
@@ -13,8 +14,8 @@ export function drawBossIntro(
   const t = 1 - remaining / BOSS_INTRO_MS;
   const fade = Math.min(1, t * 7, (1 - t) * 7);
   const motion = reduced ? 0 : 1;
-  const w = c.canvas.width,
-    h = c.canvas.height;
+  const w = FIELD_WIDTH,
+    h = FIELD_HEIGHT;
   c.save();
   c.globalAlpha = fade;
   c.fillStyle = '#07091f8c';

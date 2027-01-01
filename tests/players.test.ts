@@ -1,18 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { changeRecord, gameStorage, listPlayers, MAX_PLAYERS, migratePlayers, saveName } from '../src/players';
-
-function memory(): Storage {
-  const keys = new Map<string, string>();
-  return {
-    get length() { return keys.size; },
-    key: i => [...keys.keys()][i] ?? null,
-    clear: () => keys.clear(),
-    getItem: k => keys.get(k) ?? null,
-    setItem: (k, value) => { keys.set(k, value); },
-    removeItem: k => { keys.delete(k); },
-  };
-}
+import { memory } from './memory';
 
 const fruit = 'apple_catch_fruit_bank';
 test('migration preserves existing data exactly once and leaves unrelated keys alone', () => {

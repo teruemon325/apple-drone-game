@@ -1,3 +1,4 @@
+import { renderScale } from './renderScale';
 import type { GameStage, EnemyType } from './types';
 import spirit from './assets/seasons/spirit.webp';
 import snowball from './assets/seasons/snowball.webp';
@@ -78,8 +79,8 @@ export function drawBoss(
   if (!sprite.naturalWidth) return;
   c.save();
   c.shadowColor = '#120c30aa';
-  c.shadowOffsetY = 4;
-  c.shadowBlur = 7;
+  c.shadowOffsetY = 4 * renderScale(c);
+  c.shadowBlur = 7 * renderScale(c);
   c.drawImage(sprite, x - size / 2, y - size / 2, size, size);
   c.restore();
 }

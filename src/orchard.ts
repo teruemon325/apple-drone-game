@@ -1,3 +1,4 @@
+import { renderScale } from './renderScale';
 import { OPEN_WATER, RIVER_WIDTH } from './river';
 import type { GameStage } from './types';
 
@@ -76,11 +77,12 @@ function oval(c: Brush, x: number, y: number, rx: number, ry: number, color: str
 
 // Bake a repeatable tile only when entering a different orchard. The scenery
 // uses its own random sequence so it never affects item or enemy spawns.
-function paintTile(stage: GameStage) {
+function paintTile(stage: GameStage, scale: number) {
   const tile = document.createElement('canvas');
-  tile.width = 600;
-  tile.height = 800;
+  tile.width = Math.round(600 * scale);
+  tile.height = Math.round(800 * scale);
   const c = tile.getContext('2d')!;
+  c.scale(tile.width / 600, tile.height / 800);
   const t = themes[stage];
   let seed = 317;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -351,19 +353,20 @@ function paintTile(stage: GameStage) {
   return tile;
 }
 
-let current: { stage: GameStage; tile: HTMLCanvasElement } | undefined;
+let current: { stage: GameStage; scale: number; tile: HTMLCanvasElement } | undefined;
 
 export function drawOrchard(c: Brush, stage: GameStage, offset: number, time: number) {
-  if (current?.stage !== stage) current = { stage, tile: paintTile(stage) };
-  const y = Math.round(offset);
-  c.drawImage(current.tile, 0, y);
-  c.drawImage(current.tile, 0, y - 800);
+  const scale = renderScale(c);
+  if (current?.stage !== stage || current.scale !== scale) current = { stage, scale, tile: paintTile(stage, scale) };
+  const y = Math.round(offset * scale) / scale;
+  c.drawImage(current.tile, 0, y, 600, 800);
+  c.drawImage(current.tile, 0, y - 800, 600, 800);
   const fireflies = stage === 'URA_SPRING';
   const moon = stage === 'URA_AUTUMN';
   const color = themes[stage].fleck;
   if (moon) {
     c.save();
-    c.shadowBlur = 28;
+    c.shadowBlur = 28 * scale;
     c.shadowColor = '#fcf0cb';
     oval(c, 459, 105, 39, 39, '#fff5bb99');
     c.restore();

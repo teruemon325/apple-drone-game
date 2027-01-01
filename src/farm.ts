@@ -65,42 +65,43 @@ export function farmTitles(
     Math.max(0, ...badges.filter((b) => b.key === key).map((b) => b.progress));
   const bosses = badges.filter((b) => b.boss).map((b) => b.key as GameStage);
   const won = badges.filter((b) => b.earned);
-  const title = (id: string, name: string, task: string, count: number, goal: number) => ({
+  const title = (id: string, name: string, reading: string, task: string, count: number, goal: number) => ({
     id,
     name,
+    reading,
     task,
     progress: Math.min(count, goal),
     goal,
     earned: count >= goal,
   });
   return [
-    title('farmer', '新米農家', '農園に苗木を植えた最初の称号', 1, 1),
-    title('fruit', '収穫名人', 'アイテムを50個集める', value('fruit'), 50),
-    title('apple', '林檎博士', 'りんごを全5品種集める', varieties, 5),
-    title('bugs', '百戦錬磨', 'ボス以外の敵を100体倒す', value('bugs'), 100),
-    title('combo', '連撃の達人', '20コンボを決める', value('combo'), 20),
+    title('farmer', '新米農家', 'しんまいのうか', '農園に苗木を植えた最初の称号', 1, 1),
+    title('fruit', '収穫名人', 'しゅうかくめいじん', 'アイテムを50個集める', value('fruit'), 50),
+    title('apple', '林檎博士', 'りんごはかせ', 'りんごを全5品種集める', varieties, 5),
+    title('bugs', '百戦錬磨', 'ひゃくせんれんま', 'ボス以外の敵を100体倒す', value('bugs'), 100),
+    title('combo', '連撃の達人', 'れんげきのたつじん', '20コンボを決める', value('combo'), 20),
     title(
       'dodge',
-      '神回避',
+      '神回避', 'かみかいひ',
       'どこかのステージで星3つを獲得',
       Math.max(0, ...Object.values(ratings).flatMap((r) => bosses.map((stage) => r?.[stage] ?? 0))),
       3,
     ),
-    title('pilot', 'ドローンの達人', '通常ステージ全8面をクリア', won.filter((b) => b.boss).length, 8),
-    title('rush', '連戦覇者', 'ボスラッシュを制覇', Number(rush), 1),
-    title('hero', '農園の守護神', '全16個のバッジを獲得', won.length, 16),
+    title('pilot', 'ドローンの達人', 'ドローンのたつじん', '通常ステージ全8面をクリア', won.filter((b) => b.boss).length, 8),
+    title('rush', '連戦覇者', 'れんせんはしゃ', 'ボスラッシュを制覇', Number(rush), 1),
+    title('hero', '農園の守護神', 'のうえんのしゅごしん', '全16個のバッジを獲得', won.length, 16),
     title(
       'legend',
-      '伝説の農園守り',
+      '伝説の農園守り', 'でんせつののうえんまもり',
       '「むずかしい」で全8面をクリア',
       bosses.filter((stage) => ratings.hard?.[stage]).length,
       8,
     ),
-    title('shop', '直売所店主', '直売所を建てる', level, 3),
-    title('land', '大農園主', '大農園を完成させる', level, 4),
-    title('factory', '加工職人', '加工工場を建てる', level, 5),
-    title('tourism', '観光大使', '観光農園を開く', level, 6),
-    title('kingdom', '林檎王', 'りんご王国を築く', level, 7),
+    title('shop', '直売所店主', 'ちょくばいじょてんしゅ', '直売所を建てる', level, 3),
+    title('land', '大農園主', 'だいのうえんぬし', '大農園を完成させる', level, 4),
+    title('factory', '加工職人', 'かこうしょくにん', '加工工場を建てる', level, 5),
+    title('tourism', '観光大使', 'かんこうたいし', '観光農園を開く', level, 6),
+    title('kingdom', '林檎王', 'りんごおう', 'りんご王国を築く', level, 7),
   ];
 }
 export type FarmTitle = ReturnType<typeof farmTitles>[number];
