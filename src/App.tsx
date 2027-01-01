@@ -54,6 +54,11 @@ import { shuffledQuiz, questions } from './questions';
 import { FlightMenu, TitleFlight, Daily, Sensitivity } from './components/FlightMenu';
 import { PINCH, story } from './story';
 import { meetBug, validBugBook, type BugBook, type BugId } from './bugBook';
+import {
+  FESTIVAL_KEY, FESTIVAL_LEVEL, SEASON_MS, guests, itemChance, keepBest, seasonBonus, seasonLine, seasonName,
+  seasonPower, seasonStage, validFestival, type FestivalRecord,
+} from './festival';
+import { FestivalRanking, FestivalResult, FestivalRules } from './components/Festival';
 import { finishApple, validSchool, type Grade, type SchoolRecord } from './school';
 import type { AppleVariety } from './types';
 import terubo from './assets/characters/terubo.webp';
@@ -153,7 +158,8 @@ const getComboMultiplier = (combo: number): number => {
   return 1;
 };
 
-function EnemyGuide({ stage, rush, bossFirst, badge }: {
+function EnemyGuide({ stage, rush, noBoss, bossFirst, badge }: {
+  noBoss?: boolean;
   stage: GameStage;
   rush: boolean;
   bossFirst?: boolean;
@@ -194,7 +200,7 @@ function EnemyGuide({ stage, rush, bossFirst, badge }: {
           </ul>
         </section>
       )}
-      {!bossFirst && boss}
+      {!bossFirst && !noBoss && boss}
     </div>
   );
 }
@@ -240,6 +246,10 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   );
   const [menu, setMenu] = useState(false);
   const [rush, setRush] = useState(false);
+  // Seasons flown in the harvest festival, or null in every other mode.
+  const [season, setSeason] = useState<number | null>(null);
+  const [festivals, setFestivals] = useSaved<FestivalRecord>(FESTIVAL_KEY, {}, validFestival);
+  const festivalBefore = useRef(0);
   const [checkpoint, setCheckpoint] = useSaved<Checkpoint | null>('orchard_checkpoint_v1', null, validCheckpoint);
   const { ratings, save: saveRating } = useRatings();
   const [quizPool, setQuizPool] = useSaved<number[]>(
@@ -385,8 +395,8 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   }, [canPause]);
   useEffect(() => {
     spoken.current = { pinch: false, rage: false };
-    if (gameState.status === 'PLAYING' && !rush) setTalk({ text: story[gameState.stage].start });
-  }, [gameState.status, gameState.stage, rush]);
+    if (gameState.status === 'PLAYING' && !rush) setTalk({ text: season === null ? story[gameState.stage].start : seasonLine(season) });
+  }, [gameState.status, gameState.stage, rush, season]);
   useEffect(() => {
     if (gameState.status === 'BOSS_BATTLE') setTalk(announcingBoss ? null : { text: story[gameState.stage].tip });
   }, [announcingBoss, gameState.status, gameState.stage]);
@@ -650,7 +660,22 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     entitiesRef.current.lastFrameTime = performance.now();
   }, []);
 
+  // Saved at every season as well, so closing the page loses little.
+  const saveFestival = useCallback((reached: number) => {
+    const { score } = playerRef.current;
+    setFestivals(prev => keepBest(prev, difficulty, { score, season: reached }));
+  }, [difficulty, setFestivals]);
+  useEffect(() => {
+    if (season !== null && gameState.status === 'GAMEOVER') saveFestival(season);
+  }, [season, gameState.status, saveFestival]);
+
   const returnToTitle = useCallback(() => {
+    if (season !== null) {
+      saveFestival(season);
+      // Otherwise the festival score would count as an adventure score at home.
+      setPlayer(prev => ({ ...prev, score: 0 }));
+    }
+    setSeason(null);
     soundManager.unlock();
     soundManager.playButtonClick();
     isPausedRef.current = false;
@@ -678,7 +703,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       continuesLeft: initialContinues('normal'),
       reviveToBoss: false,
     });
-  }, []);
+  }, [season, saveFestival]);
 
   useEffect(() => {
     if (gameState.status === 'START' || gameState.status === 'STAGE_INTRO') {
@@ -829,7 +854,8 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   );
 
   useEffect(() => {
-    if (player.score > highScore) {
+    // An endless flight would bury the best score of the adventure.
+    if (season === null && player.score > highScore) {
       setHighScore(player.score);
       try {
         storage.setItem(HIGH_SCORE_KEY, String(player.score));
@@ -837,13 +863,14 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
         // ignore storage errors
       }
     }
-  }, [player, highScore]);
+  }, [player, highScore, season]);
 
   // The briefing can change through purchases. Flight position and damage
   // must never overwrite the departure snapshot while the stage is running.
   const departure = useRef<Checkpoint | null>(null);
   const briefingPlayer = gameState.status === 'STAGE_INTRO' ? player : null;
   useEffect(() => {
+    if (season !== null) return;
     const { stage, status, continuesLeft } = gameState;
     if (briefingPlayer) {
       departure.current = checkpointFor(stage, difficulty, rush, continuesLeft, upgrades, briefingPlayer);
@@ -859,10 +886,10 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     } else if ((status === 'VICTORY' && (stage === 'URA_FINAL' || stage === 'KING')) || status === 'ENDING' || status === 'RUSH_CLEAR') {
       setCheckpoint(null);
     }
-  }, [briefingPlayer, gameState.status, gameState.stage, gameState.continuesLeft, difficulty, rush, upgrades, setCheckpoint]);
+  }, [briefingPlayer, gameState.status, gameState.stage, gameState.continuesLeft, difficulty, rush, upgrades, season, setCheckpoint]);
 
-  const startRun = (startingStage: GameStage, startWeaponLevel: number, bossRush=false, saved?: Checkpoint) => {
-    if (!saved && checkpoint && gameState.status === 'START' &&
+  const startRun = (startingStage: GameStage, startWeaponLevel: number, bossRush=false, saved?: Checkpoint, festival=false) => {
+    if (!saved && !festival && checkpoint && gameState.status === 'START' &&
         !window.confirm('今の「つづきから」を上書きして、新しく始めますか？')) return;
     if (saved) {
       setDifficulty(saved.difficulty);
@@ -870,6 +897,8 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     }
     setMenu(false);
     setRush(bossRush);
+    setSeason(festival ? 0 : null);
+    festivalBefore.current = festivals[difficulty]?.score ?? 0;
     special.current.zone=undefined;
     soundManager.unlock();
     soundManager.playButtonClick();
@@ -902,7 +931,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       level: STAGE_BRIEFING[startingStage].stageNum,
       time: 0,
       stageProgress: 0,
-      continuesLeft: saved?.continuesLeft ?? initialContinues(difficulty),
+      continuesLeft: festival ? 0 : saved?.continuesLeft ?? initialContinues(difficulty),
       reviveToBoss: false,
     });
     const nextPlayer: Player = {
@@ -951,6 +980,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
   const helpers = useRef({ taken: new Set<Friend>(), until: 0, nextHit: 0 });
   const startGame = () => startRun('SPRING', 1);
+  const startFestival = () => startRun('SPRING', FESTIVAL_LEVEL, false, undefined, true);
   const chooseStage = (stage: GameStage, bossRush: boolean, saved?: Checkpoint) => {
     if (stage === 'KING' && (!mastered || bossRush)) return;
     startRun(stage, bossRush ? 5 : Math.min(8, STAGE_BRIEFING[stage].stageNum), bossRush, saved);
@@ -1106,12 +1136,14 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     const types: EnemyType[] = STAGE_BRIEFING[stage].enemies.map(enemy => enemy.kind);
     if (stage === 'URA_SPRING') types.push('MITE');
     if (stage === 'URA_SUMMER') types.push('MOTH');
+    const power = season === null ? undefined : seasonPower(season);
+    if (season !== null) types.push(...guests(season));
 
     const type = types[Math.floor(Math.random() * types.length)];
     const x = Math.random() * (CANVAS_WIDTH - 120) + 95;
     
     const stageIdx = STAGES.indexOf(stage);
-    const healthMult = 1 + Math.min(stageIdx, 4) * 0.5 + Math.max(0, stageIdx - 4) * 0.28;
+    const healthMult = power?.hp ?? 1 + Math.min(stageIdx, 4) * 0.5 + Math.max(0, stageIdx - 4) * 0.28;
     const baseHp =
       type === 'MOLD' || type === 'ICE'
         ? 18
@@ -1156,8 +1188,8 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       enemy.vx = (Math.random() - 0.5) * 1.6;
     }
 
-    enemy.vy*=mode.pace;
-    enemy.vx*=mode.pace;
+    enemy.vy*=mode.pace*(power?.pace ?? 1);
+    enemy.vx*=mode.pace*(power?.pace ?? 1);
     entitiesRef.current.enemies.push(enemy);
   };
 
@@ -1250,7 +1282,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     const { book, news } = meetBug(bugBookRef.current, id);
     bugBookRef.current = book;
     setBugBook(book);
-    if (news) spawnFloatingText(CANVAS_WIDTH / 2, 150, news, '#a7f3d0', 2.2);
+    if (news) spawnFloatingText(CANVAS_WIDTH / 2, 250, news, '#a7f3d0', 2.2);
   }, [setBugBook]);
 
   const recordEnemyDefeat = useCallback(
@@ -1526,6 +1558,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     }
     refs.elapsedMs += delta;
     const now = refs.elapsedMs;
+    const attack = special.current;
 
     if (refs.bugCombo > 0 && now > refs.comboExpiresAt) {
       refs.bugCombo = 0;
@@ -1579,10 +1612,10 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
     // Spawning
     refs.spawnTimer += delta;
-    const spawnRate = STAGE_SPAWN_RATE[gameState.stage] * mode.rate;
+    const spawnRate = (season === null ? STAGE_SPAWN_RATE[gameState.stage] : seasonPower(season).spawnMs) * mode.rate;
     if (refs.spawnTimer > spawnRate && gameState.status === 'PLAYING') {
       spawnEnemy(gameState.stage);
-      const appleThreshold = isUraStage(gameState.stage) ? 0.78 : 0.83;
+      const appleThreshold = season !== null ? 1 - itemChance(season) : isUraStage(gameState.stage) ? 0.78 : 0.83;
       if (Math.random() > appleThreshold) spawnApple();
       if (refs.stageTimer > 22000 && Math.random() > 0.982) spawnPeach();
       refs.spawnTimer = 0;
@@ -1600,13 +1633,35 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       if (gameState.stage === 'SUMMER' && before < 25500 && refs.stageTimer >= 25500) {
         spawnApple(undefined, undefined, 'TSUGARU');
       }
-      const stageDuration = STAGE_DURATION_MS[gameState.stage];
+      const stageDuration = season === null ? STAGE_DURATION_MS[gameState.stage] : SEASON_MS;
       const progress = Math.min(100, (refs.stageTimer / stageDuration) * 100);
       if (progress !== gameState.stageProgress) {
         setGameState(prev => ({ ...prev, stageProgress: progress }));
       }
       
-      if (progress >= 100 && !refs.bossSpawned) {
+      if (season !== null && progress >= 100) {
+        const next = season + 1;
+        const bonus = seasonBonus(season);
+        refs.stageTimer = 0;
+        helpers.current.taken = new Set();
+        attack.next = now + 6000;
+        setPlayer(prev => ({
+          ...prev,
+          score: prev.score + bonus.score,
+          scoreBreakdown: { ...prev.scoreBreakdown, bonus: prev.scoreBreakdown.bonus + bonus.score },
+          health: Math.min(prev.maxHealth, prev.health + recovery(bonus.health, difficulty)),
+        }));
+        recordScoreGain(bonus.score);
+        earnFruit(bonus.coins);
+        soundManager.playBugMilestone();
+        createExplosion(p.x, p.y, '#fde047', 24);
+        spawnFloatingText(CANVAS_WIDTH / 2, 190, `🎆 季節ボーナス ＋${bonus.score.toLocaleString()}点！`, '#fde68a', 2);
+        saveFestival(next);
+        setSeason(next);
+        setGameState(prev => ({ ...prev, stage: seasonStage(next), level: Math.min(8, next + 1), stageProgress: 0 }));
+        return false;
+      }
+      if (season === null && progress >= 100 && !refs.bossSpawned) {
         spawnBoss(gameState.stage);
         return false;
       }
@@ -1646,7 +1701,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     const takeHit = (damage: number, source: 'bullet' | 'boss' | 'lane' = 'bullet') => {
       if (protectedNow()) return;
       const shield = loadoutRef.current.shieldCharges;
-      const lost = hitDamage(damage, difficulty, shield > 0, source === 'lane');
+      const lost = hitDamage(damage * (season === null ? 1 : seasonPower(season).damage), difficulty, shield > 0, source === 'lane');
       const left = Math.max(0, shield - 1);
       if (shield) {
         loadoutRef.current = { ...loadoutRef.current, shieldCharges: left };
@@ -1671,7 +1726,6 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
         y: source === 'boss' ? Math.min(CANVAS_HEIGHT - 25, prev.y + 70) : prev.y,
       }));
     };
-    const attack = special.current;
     const boss = gameState.status === 'BOSS_BATTLE' ? refs.enemies.find(e => e.isBoss) : undefined;
     if (boss && boss.health > 0 && boss.health <= boss.maxHealth / 2 && !spoken.current.rage) {
       spoken.current.rage = true;
@@ -1687,7 +1741,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
         attack.next = now + (hard ? (low ? 3100 : 3600) : (low ? 3800 : 5200) * mode.rate);
       }
     } else if ((hard || gameState.stage === 'SUMMER') && gameState.status === 'PLAYING' && now >= attack.next &&
-               refs.stageTimer + 1400 < STAGE_DURATION_MS[gameState.stage]) {
+               refs.stageTimer + 1400 < (season === null ? STAGE_DURATION_MS[gameState.stage] : SEASON_MS)) {
       attack.zone = prepareHazard(now, p.x, gameState.level, difficulty, attack.round++);
       attack.next = now + (hard ? FIELD_STRIKE_INTERVAL : 13500);
     }
@@ -2084,14 +2138,15 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
     if (playerRef.current.health <= 0) {
       const diedOnBoss = gameState.status === 'BOSS_BATTLE';
-      if (gameState.continuesLeft <= 0) {
+      // The festival never takes away the tools for the adventure.
+      if (season === null && gameState.continuesLeft <= 0) {
         loadoutRef.current = DEFAULT_LOADOUT;
         setLoadout(DEFAULT_LOADOUT);
       }
       setGameState(prev => ({ ...prev, status: 'GAMEOVER', reviveToBoss: diedOnBoss }));
       return false;
     }
-  }, [gameState.status, gameState.stage, gameState.level, gameState.continuesLeft, earnFruit, recordEnemyDefeat, recordScoreGain, record, collect, meet, finishBoss, dailyTick, mode, difficulty]);
+  }, [gameState.status, gameState.stage, gameState.level, gameState.continuesLeft, earnFruit, recordEnemyDefeat, recordScoreGain, record, collect, meet, finishBoss, dailyTick, mode, difficulty, season, saveFestival]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -2990,6 +3045,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
   const hasMagnet = magnetRange(loadout.hasMagnet, upgrades.selectedDrone, difficulty) > 0;
   const isKing = gameState.stage === 'KING';
+  const standing = { playerName, difficulty, record: festivals };
   const powerItem = seasonalItem(gameState.stage, 'ORIN', 0);
   const powerName = powerItem ? names[powerItem] : '王林';
   const isMax = player.weaponLevel >= MAX_WEAPON_LEVEL;
@@ -3048,7 +3104,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
           <div className="flex items-center gap-1.5 text-emerald-700 shrink-0">
             <Leaf className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
             <span className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
-              {rush ? '連戦 ' + gameState.level + '/8' : STAGES_JP[gameState.stage]}
+              {season !== null ? '🎆 ' + seasonName(season) : rush ? '連戦 ' + gameState.level + '/8' : STAGES_JP[gameState.stage]}
             </span>
           </div>
           )}
@@ -3217,7 +3273,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                     <button type="button" onClick={()=>{soundManager.unlock();setMenu(true)}}
                       className="w-full flex items-center justify-center gap-2 rounded-2xl bg-indigo-950/95 text-xs font-bold text-white border border-white shadow-md">
                       <span>ステージ選択・設定</span>
-                      <span className="text-amber-200">ボスラッシュ</span>
+                      <span className="text-amber-200">収穫まつり</span>
                       <span className="rounded-lg bg-white/20 px-1.5 py-1 text-[11px]">{mode.name}</span>
                     </button>
                   </div>
@@ -3249,19 +3305,27 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                   <div className={`shrink-0 bg-gradient-to-r ${currentBriefing.headerGradient} px-3.5 sm:px-5 py-2 sm:py-3 text-white text-left`}>
                     <div className="flex items-baseline justify-between gap-2">
                       <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight leading-tight">
-                        {STAGES_JP[gameState.stage]}
+                        {season !== null ? '🎆 収穫まつり' : STAGES_JP[gameState.stage]}
                       </h2>
                       <span className="text-[11px] sm:text-xs font-bold text-white/95 shrink-0 tabular-nums">
-                        {isKing ? '隠しステージ' : (inUraWorld ? 'うら ' : '') + 'ステージ ' + currentBriefing.stageNum + ' / ' + STAGES.length}
+                        {season !== null ? 'エンドレス' : isKing ? '隠しステージ' : (inUraWorld ? 'うら ' : '') + 'ステージ ' + currentBriefing.stageNum + ' / ' + STAGES.length}
                       </span>
                     </div>
                     <p className="text-[11px] sm:text-xs font-bold text-white/95 mt-0.5 leading-snug">
-                      {mode.name} ・ {rush?'ボスラッシュ':currentBriefing.tagline}
+                      {mode.name} ・ {season !== null ? '春夏秋冬をどこまでも！' : rush?'ボスラッシュ':currentBriefing.tagline}
                     </p>
                   </div>
 
                   {/* Scrollable Compact Briefing Body */}
                   <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-2 sm:py-3 flex flex-col justify-between gap-2 sm:gap-2.5 text-left">
+                    {season !== null ? (
+                      <div className="space-y-2 font-bold">
+                        <FestivalRules />
+                        <FestivalRanking {...standing} />
+                        <p className="text-center text-xs text-slate-700">ショップの道具も使えるよ。使わなかった道具は、終わってもなくならないよ。</p>
+                        <Daily data={daily} />
+                      </div>
+                    ) : <>
                     {difficulty === 'hard' && (
                       <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-relaxed text-rose-900">
                         {rush ? '赤い帯はバリアでも半分のダメージ！' : '道中も赤い帯に注意！'}
@@ -3292,6 +3356,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                         <span className="text-xs font-extrabold tabular-nums">{nextMission.progress} / {nextMission.goal}</span>
                       </div>
                     )}
+                    </>}
                   </div>
 
                   {/* Pinned Launch Footer (Always Visible) */}
@@ -3489,7 +3554,16 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
               />
             )}
 
-            {gameState.status === 'GAMEOVER' && (
+            {gameState.status === 'GAMEOVER' && season !== null && (
+              <FestivalResult key="festival-result" score={player.score} season={season} before={festivalBefore.current}
+                standing={standing} coins={fruitBank} onRetry={startFestival} onHome={returnToTitle}
+                onShop={() => {
+                  soundManager.unlock();
+                  soundManager.playButtonClick();
+                  setShowShop(true);
+                }} />
+            )}
+            {gameState.status === 'GAMEOVER' && season === null && (
               <GameOver
                 key="gameover"
                 stageName={STAGES_JP[gameState.stage]}
@@ -3527,10 +3601,10 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                     <h2 className="flex items-center gap-1 text-sm">
                       <Pause className="size-4 fill-current" /> 一時停止
                     </h2>
-                    <span className="text-xs">{STAGES_JP[gameState.stage]}</span>
-                    <span className="flex items-center gap-1 text-xs">
+                    <span className="text-xs">{season !== null ? '🎆 ' + seasonName(season) : STAGES_JP[gameState.stage]}</span>
+                    {season === null && <span className="flex items-center gap-1 text-xs">
                       復活 <Heart className="size-3.5 fill-rose-400 text-rose-200" /> {gameState.continuesLeft}
-                    </span>
+                    </span>}
                   </header>
 
                   <div className="pause-details min-h-0 overflow-y-auto overscroll-contain px-2.5 py-2 space-y-2">
@@ -3552,7 +3626,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                       </button>
                     </div>
                     <p className="text-center text-[11px] font-bold text-slate-600">
-                      「つづきから」でこのステージの最初から再開できます。
+                      {season !== null ? 'タイトルへ戻ると、ここまでの得点で記録するよ。' : '「つづきから」でこのステージの最初から再開できます。'}
                     </p>
                   </div>
                   <footer className="border-t border-slate-100 px-3 py-2 text-center">
@@ -3580,7 +3654,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                   loadout={loadout}
                   upgrades={upgrades}
                   continuesLeft={gameState.continuesLeft}
-                  context={gameState.status}
+                  context={season !== null ? 'START' : gameState.status}
                   onBuyShield={handleBuyShield}
                   onBuyMagnet={handleBuyMagnet}
                   onBuyBomb={handleBuyBomb}
@@ -3598,7 +3672,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
           {menu && gameState.status==='START' && <FlightMenu stages={STAGES} names={STAGES_JP} cleared={cleared} ura={uraUnlocked}
             ratings={ratings} difficulty={difficulty} setDifficulty={setDifficulty} sensitivity={sensitivity} setSensitivity={setSensitivity}
-            onStart={chooseStage} close={()=>setMenu(false)} daily={daily} />}
+            onStart={chooseStage} onFestival={startFestival} standing={standing} close={()=>setMenu(false)} daily={daily} />}
           {farmOpen && gameState.status === 'START' && (
             <MyFarm name={farmName} rename={setFarmName} level={farmLevel} balance={fruitBank} titles={titles} active={activeTitle.id}
               unread={unread} grow={advanceFarm} school={school} bugBook={bugBook} finishLesson={finishLesson}
@@ -3822,7 +3896,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       {/* Side Reference Panel (Desktop Only) */}
       <aside className={`hidden xl:flex flex-col gap-5 ml-10 w-72 ${isPaused ? 'invisible' : ''}`}>
         <div className="bg-white/95 rounded-2xl p-5 shadow-lg border border-emerald-200/80">
-          <EnemyGuide stage={gameState.stage} rush={rush} bossFirst={gameState.status === 'BOSS_BATTLE'} />
+          <EnemyGuide stage={gameState.stage} rush={rush} noBoss={season !== null} bossFirst={gameState.status === 'BOSS_BATTLE'} />
           <div className={`mt-3 pt-2.5 border-t border-emerald-100 rounded-xl p-2.5 border ${pilotRank.bgColor} ${pilotRank.borderColor}`}>
             <div className="flex items-center justify-between gap-1 text-xs font-extrabold tabular-nums">
               <span className={pilotRank.textColor}>

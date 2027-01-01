@@ -1034,3 +1034,4 @@ canvas {
 .school-keys button {pointer-events:auto; width:44px; height:44px; border-radius:50%; background:#ffffffb3; color:#7c2d12; cursor:pointer; touch-action:manipulation}
 .school-choice > .school-name {align-items:center; justify-content:center; width:auto; min-height:44px}
 .school-choice .school-hint {flex:none; min-height:44px; margin:-4px 0 -4px 6px; padding:2px 10px; border-width:2px; border-color:#0d9488; color:#115e59; font-size:12px; font-weight:800}
+@media (max-width: 359px) { .flight-modes .mode-tab {font-size:11px; gap:2px; white-space:nowrap} .flight-modes svg {display:none} }
