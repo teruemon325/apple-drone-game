@@ -59,6 +59,7 @@ import {
   seasonPower, seasonStage, validFestival, type FestivalRecord,
 } from './festival';
 import { FestivalRanking, FestivalResult, FestivalRules } from './components/Festival';
+import { buyDecor, DECOR_KEY, validDecor, type Decor, type DecorId } from './decor';
 import { finishApple, validSchool, type Grade, type SchoolRecord } from './school';
 import type { AppleVariety } from './types';
 import terubo from './assets/characters/terubo.webp';
@@ -248,6 +249,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   const [rush, setRush] = useState(false);
   // Seasons flown in the harvest festival, or null in every other mode.
   const [season, setSeason] = useState<number | null>(null);
+  const [decor, setDecor] = useSaved<Decor[]>(DECOR_KEY, [], validDecor);
   const [festivals, setFestivals] = useSaved<FestivalRecord>(FESTIVAL_KEY, {}, validFestival);
   const festivalBefore = useRef(0);
   const [checkpoint, setCheckpoint] = useSaved<Checkpoint | null>('orchard_checkpoint_v1', null, validCheckpoint);
@@ -477,6 +479,13 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     setSchool(next.record);
     earnFruit(next.coins);
     return next.coins;
+  }
+  function buyFarmDecor(id: DecorId) {
+    const next = buyDecor(decor, id, fruitBank);
+    if (!next) return false;
+    spendFruit(fruitBank - next.balance);
+    setDecor(next.items);
+    return true;
   }
   function advanceFarm() {
     if (!growFarm(farmLevel, fruitBank)) return;
@@ -3676,6 +3685,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
           {farmOpen && gameState.status === 'START' && (
             <MyFarm name={farmName} rename={setFarmName} level={farmLevel} balance={fruitBank} titles={titles} active={activeTitle.id}
               unread={unread} grow={advanceFarm} school={school} bugBook={bugBook} finishLesson={finishLesson}
+              decor={decor} setDecor={setDecor} buyDecor={buyFarmDecor}
               markSeen={() => setSeenTitles(titles.filter(t => t.earned).map(t => t.id))}
               equip={id => { setSelectedTitle(id); soundManager.playButtonClick(); }}
               close={() => { setFarmOpen(false); soundManager.playButtonClick(); }}
@@ -3711,7 +3721,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
         {/* Dedicated Bottom HUD Bar: Drone Level / Overboost, Equipped Items & Pause/Audio Controls */}
         <div className="flight-controls w-full bg-white border-t-2 border-amber-200 px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
           {gameState.status === 'START' && (
-            <FarmEntry name={farmName} level={farmLevel} title={activeTitle.name} fresh={unread.length}
+            <FarmEntry decor={decor} name={farmName} level={farmLevel} title={activeTitle.name} fresh={unread.length}
               disabled={farmOpen || !!showGuide || menu || showShop}
               onOpen={() => { soundManager.unlock(); soundManager.playButtonClick(); setFarmOpen(true); }}
             />

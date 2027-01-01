@@ -4,10 +4,11 @@ import type { BugBook } from '../bugBook';
 import type { Grade, SchoolRecord } from '../school';
 import type { AppleVariety } from '../types';
 import { AppleLesson, SchoolShelf } from './AppleSchool';
-import { Apple, Award, Check, ChevronRight, LockKeyhole, Pencil, Sprout, X } from 'lucide-react';
+import { Apple, Award, Check, ChevronRight, Flower2, LockKeyhole, Pencil, Sprout, X } from 'lucide-react';
 import { FARM_NAME_LIMIT, farmNameLength, validFarmName, farmSteps, type FarmTitle } from '../farm';
 import { soundManager } from '../sound';
 import { FarmScene } from './FarmScene';
+import { DecorPage, type DecorProps } from './DecorPage';
 
 type Summary = { name: string; level: number; title: string; fresh: number };
 export function FarmEntry({
@@ -15,9 +16,10 @@ export function FarmEntry({
   level,
   title,
   fresh,
+  decor,
   onOpen,
   disabled,
-}: Summary & { onOpen: () => void; disabled: boolean }) {
+}: Summary & Pick<DecorProps, 'decor'> & { onOpen: () => void; disabled: boolean }) {
   return (
     <button
       className="farm-entry"
@@ -26,7 +28,7 @@ export function FarmEntry({
       disabled={disabled}
       aria-haspopup="dialog"
     >
-      <FarmScene level={level} />
+      <FarmScene level={level} decor={decor} />
       <span className="min-w-0 text-left leading-tight">
         <span className="block text-[13px]">
           農園・称号{' '}
@@ -44,7 +46,7 @@ export function FarmEntry({
   );
 }
 
-type Props = {
+type Props = DecorProps & {
   name: string;
   rename: (value: string) => void;
   level: number;
@@ -155,9 +157,12 @@ export function MyFarm({
   school,
   bugBook,
   finishLesson,
+  decor,
+  setDecor,
+  buyDecor,
 }: Props) {
   const [editing, setEditing] = useState(false);
-  const [page, setPage] = useState<'farm' | 'school' | 'titles'>('farm');
+  const [page, setPage] = useState<'farm' | 'school' | 'titles' | 'decor'>('farm');
   const showTitles = page === 'titles';
   const [lesson, setLesson] = useState<AppleVariety | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -175,6 +180,12 @@ export function MyFarm({
     setPage(target);
     soundManager.playButtonClick();
   }
+  const decorate = (
+    <button type="button" className="decor-tool shrink-0 px-2.5" onClick={() => tab('decor')}>
+      <Flower2 size={17} />
+      飾り付け
+    </button>
+  );
   return (
     <div
       role="dialog"
@@ -225,7 +236,7 @@ export function MyFarm({
               <X />
             </button>
           </header>
-          <nav className="flex gap-1 p-2 shrink-0 bg-white border-b border-amber-200">
+          {page !== 'decor' && <nav className="flex gap-1 p-2 shrink-0 bg-white border-b border-amber-200">
             <button className="farm-tab" aria-pressed={page === 'farm'} onClick={() => tab('farm')}>
               <Sprout size={17} />
               農園
@@ -241,8 +252,10 @@ export function MyFarm({
                 <span className="bg-rose-600 text-white rounded-full px-1.5 text-[11px]">新着</span>
               )}
             </button>
-          </nav>
-          {page === 'school' ? (
+          </nav>}
+          {page === 'decor' ? (
+            <DecorPage level={level} balance={balance} decor={decor} setDecor={setDecor} buyDecor={buyDecor} close={() => tab('farm')} />
+          ) : page === 'school' ? (
             <SchoolShelf record={school} start={id => { soundManager.playButtonClick(); setLesson(id); }} />
           ) : showTitles ? (
             <div key="titles" className="min-h-0 flex-1 overflow-y-auto p-2 space-y-1.5">
@@ -292,7 +305,7 @@ export function MyFarm({
               <div key="farm" className="farm-view min-h-0 flex-1 overflow-y-auto">
                 <div className="farm-layout">
                   <div className="overflow-hidden rounded-2xl border-2 border-white shadow-sm">
-                    <FarmScene key={level} level={level} />
+                    <FarmScene key={level} level={level} decor={decor} />
                   </div>
                   <div className="space-y-2 text-center">
                     <h3 className="text-emerald-900 text-lg font-extrabold" aria-live="polite">
@@ -322,9 +335,12 @@ export function MyFarm({
               </div>
               <footer className="shrink-0 text-center bg-white border-t border-amber-200 p-2 text-xs space-y-1.5">
                 {!next ? (
-                  <button className="farm-action" onClick={() => tab('titles')}>
-                    「林檎王」獲得！ 称号を見る
-                  </button>
+                  <div className="flex gap-2">
+                    {decorate}
+                    <button className="farm-action" onClick={() => tab('titles')}>
+                      「林檎王」獲得！ 称号へ
+                    </button>
+                  </div>
                 ) : confirm ? (
                   <>
                     <p>
@@ -355,13 +371,16 @@ export function MyFarm({
                         ? 'ショップと共通の農園コインを使うよ。'
                         : '出動して農園コインをあと' + (next.cost - balance) + '枚集めよう！'}
                     </p>
-                    <button
-                      className="farm-action"
-                      disabled={balance < next.cost}
-                      onClick={() => setConfirm(true)}
-                    >
-                      {step.action}　<Coin /> {next.cost}枚
-                    </button>
+                    <div className="flex gap-2">
+                      {decorate}
+                      <button
+                        className="farm-action"
+                        disabled={balance < next.cost}
+                        onClick={() => setConfirm(true)}
+                      >
+                        {step.action} <span className="whitespace-nowrap"><Coin /> {next.cost}</span>
+                      </button>
+                    </div>
                   </>
                 )}
               </footer>

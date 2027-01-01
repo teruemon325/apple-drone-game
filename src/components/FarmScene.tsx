@@ -1,5 +1,7 @@
 import { memo, useId } from 'react';
 import { farmSteps } from '../farm';
+import type { Decor } from '../decor';
+import { Decorations } from './DecorArt';
 
 function Apple({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
   return (
@@ -318,7 +320,7 @@ function ExpandedFarm({ level }: { level: number }) {
   );
 }
 
-export const FarmScene = memo(function FarmScene({ level }: { level: number }) {
+export const FarmScene = memo(function FarmScene({ level, decor }: { level: number; decor?: Decor[] }) {
   const id = useId();
   return (
     <svg
@@ -442,6 +444,7 @@ export const FarmScene = memo(function FarmScene({ level }: { level: number }) {
           <circle r="2.5" fill="#ffb12e" />
         </g>
       ))}
+      {decor && <Decorations items={decor} />}
     </svg>
   );
 });
