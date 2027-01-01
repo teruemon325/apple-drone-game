@@ -1222,6 +1222,28 @@ class SoundManager {
     });
   }
 
+  /** Bright high-then-low chime: "pin-pon!" */
+  public playCorrect() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+
+    const now = ctx.currentTime;
+    this.scheduleSynthNote(midiToFreq(88), now, 0.16, 'sine', 0.3, this.sfxGain); // E6
+    this.scheduleSynthNote(midiToFreq(84), now + 0.14, 0.38, 'sine', 0.3, this.sfxGain); // C6
+  }
+
+  /** Two soft low buzzes. Overtones keep them audible on phone speakers. */
+  public playWrong() {
+    if (this.muted) return;
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain) return;
+
+    const now = ctx.currentTime;
+    this.scheduleSynthNote(midiToFreq(55), now, 0.11, 'square', 0.13, this.sfxGain); // G3
+    this.scheduleSynthNote(midiToFreq(51), now + 0.15, 0.32, 'square', 0.13, this.sfxGain); // Eb3
+  }
+
   public playShieldBlock() {
     if (this.muted) return;
     const ctx = this.ensureContext();

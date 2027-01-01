@@ -132,11 +132,12 @@ export function AppleLesson({ variety, close, finish }: {
         <div className="school-body">
           <div className="school-work" inert={!!complete}>
             <Work key={job.id} variety={variety} say={setMessage}
-              miss={text => { setMisses(n => n + 1); setMessage(text); soundManager.playShieldBlock(); }}
+              miss={text => { setMisses(n => n + 1); setMessage(text); soundManager.playWrong(); }}
               done={text => {
                 setStars(prev => ({ ...prev, [job.id]: starsForMisses(misses) }));
                 setMessage(text);
-                soundManager.playBugMilestone();
+                // Let the chime of the last right answer ring first.
+                window.setTimeout(() => soundManager.playBugMilestone(), 450);
               }} />
           </div>
           <div className="school-talk">

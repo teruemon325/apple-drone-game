@@ -81,7 +81,7 @@ const Prune: FC<JobProps> = ({ say, miss, done }) => {
         <Tap key={d} label={why} onTap={() => {
           const next = [...cut, i];
           setCut(next);
-          soundManager.playEnemyHit();
+          soundManager.playCorrect();
           if (next.length === crowded.length) {
             done('光が木の内がわまで届いたよ！ 混んだ枝をへらすと、春からの日当たりがよくなるんだ。');
           } else say(`チョキン！ いいね、あと${crowded.length - next.length}本。`);
@@ -137,7 +137,7 @@ const Pollen: FC<JobProps> = ({ variety, say, miss, done }) => {
               if (id === variety) miss('同じ品種どうしの花粉では、実がつきにくいよ。別の品種をえらんでみよう！');
               else {
                 setChosen(true);
-                soundManager.playButtonClick();
+                soundManager.playCorrect();
                 say('正解！ 花粉のついた綿の棒で、花をなぞろう！');
               }
             }}>
@@ -201,7 +201,7 @@ const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
               <Tap label="まわりの実" onTap={() => {
                 const next = [...gone, i];
                 setGone(next);
-                soundManager.playAppleCollect('ORIN');
+                soundManager.playCorrect();
                 if (next.length < 4) return say(`その調子！ まわりの実をあと${4 - next.length}こ。`);
                 window.setTimeout(() => {
                   setSecond(true);
@@ -228,6 +228,7 @@ const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
               <Tap label={c.label} disabled={kept !== null} onTap={() => {
                 if (c.r < 1.1) return miss(c.hurt ? '傷のある実だね。もっと元気な実をさがそう！' : 'もっと大きくて元気な実があるよ！');
                 setKept(i);
+                soundManager.playCorrect();
                 done(variety === 'FUJI'
                   ? '実を4分の1にへらしたよ。もったいない？ でも残った実に栄養が集まって、大きく育つんだ。「ふじ」は枝先の芽4つに実1つがめやす。'
                   : 'もったいない？ でも実の数をへらすと、残った実に栄養が集まって大きく育つんだ。残す数は品種や木の元気さで変わるよ。');
@@ -252,7 +253,7 @@ const Patrol: FC<JobProps> = ({ say, miss, done }) => {
   function answer(friend: boolean) {
     const text = `${bug.name}は${bug.friend ? '味方' : '害虫'}！ ${bug.fact}`;
     if (friend === bug.friend) {
-      soundManager.playEnemyDefeat();
+      soundManager.playCorrect();
       say('正解！ ' + text);
     } else miss('おしい！ ' + text);
     setSolved(true);
@@ -305,7 +306,7 @@ const Coloring: FC<JobProps> = ({ variety, say, miss, done }) => {
         <div className="school-leaf"><img src={appleSprite(variety).src} alt={a.name} /></div>
         <div>
           <button type="button" onClick={() => miss('葉は日光をあびて、実の栄養を作っているよ。取りすぎると甘くなりにくいんだ。')}>葉をたくさん取る</button>
-          <button type="button" onClick={late}>葉を残して見守る</button>
+          <button type="button" onClick={() => { soundManager.playCorrect(); late(); }}>葉を残して見守る</button>
         </div>
       </div>
     );
@@ -319,7 +320,7 @@ const Coloring: FC<JobProps> = ({ variety, say, miss, done }) => {
         <Tap label="りんごを回す" disabled={!open || turn >= 3} onTap={() => {
           const next = turn + 1;
           setTurn(next);
-          soundManager.playAppleCollect(variety);
+          soundManager.playCorrect();
           if (next < 3) say(`くるっ！ 反対がわにも日光が当たったよ。あと${3 - next}回。`);
           else done('ぜんたいが赤く色づいたよ！ 葉つみは早すぎたり取りすぎたりすると、甘さが下がるんだ。');
         }}>
@@ -339,7 +340,7 @@ const Coloring: FC<JobProps> = ({ variety, say, miss, done }) => {
             if (i >= 3) return miss('その葉は実にかかっていないよ。栄養を作ってくれるから残そう！');
             const next = [...off, i];
             setOff(next);
-            soundManager.playEnemyHit();
+            soundManager.playCorrect();
             say(next.length < 3 ? `日光が少し当たったよ。かげを作る葉はあと${3 - next.length}まい。` : 'よし！ 今度は実をタップして、回しながら日光を当てよう！');
           }}>
             <circle cy="-12" r="26" fill="transparent" />
@@ -366,7 +367,7 @@ const Harvest: FC<JobProps> = ({ variety, say, miss, done }) => {
             if (!ripe[i]) return miss('まだ青みが残っているよ。早くとると、おいしさが足りないんだ。もう少し待とう！');
             const next = [...got, i];
             setGot(next);
-            soundManager.playAppleCollect(variety);
+            soundManager.playCorrect();
             if (next.length === 5) done('大収穫！ ' + plants[variety].harvest);
             else say(`色づいた実を、そっともぎとったよ。あと${5 - next.length}こ。`);
           }}>
