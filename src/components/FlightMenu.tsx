@@ -1,7 +1,7 @@
 import { Coin } from './Coin';
 import { useState, useEffect, useRef } from 'react';
 import { FestivalRanking, FestivalRules, type FestivalStanding } from './Festival';
-import { X, Lock, PartyPopper, Swords, MapPinned, SlidersHorizontal } from 'lucide-react';
+import { X, Lock, UsersRound, Volume2, VolumeX, PartyPopper, Swords, MapPinned, SlidersHorizontal } from 'lucide-react';
 import { modes, type Difficulty } from '../balance';
 import { bossSprite } from '../bossArt';
 import { drawDrone } from '../droneArt';
@@ -44,7 +44,12 @@ export function Sensitivity({ value, change }: { value: number; change: (value: 
     </label>
   );
 }
+export type MenuPage = 'stage' | 'festival' | 'settings';
 type Props = {
+  page: MenuPage;
+  muted: boolean;
+  toggleSound: () => void;
+  switchPlayer: () => void;
   stages: GameStage[];
   names: Record<GameStage, string>;
   cleared: GameStage[];
@@ -61,6 +66,10 @@ type Props = {
   daily: ReturnType<typeof useDaily>;
 };
 export function FlightMenu({
+  page,
+  muted,
+  toggleSound,
+  switchPlayer,
   stages,
   names,
   cleared,
@@ -79,23 +88,26 @@ export function FlightMenu({
   const unlocked = stages.every(id => cleared.includes(id));
   const kingStars = ratings[difficulty]?.KING || 0;
   const [stage, select] = useState(stages[0]);
-  const [mode, setMode] = useState<'stage' | 'rush' | 'festival'>('stage');
+  const [mode, setMode] = useState<'stage' | 'rush'>('stage');
   const rush = mode === 'rush';
-  const festival = mode === 'festival';
+  const festival = page === 'festival';
+  const settings = page === 'settings';
+  const title = festival ? '収穫まつり' : settings ? '設定' : 'ステージ選択';
+  const Icon = festival ? PartyPopper : settings ? SlidersHorizontal : MapPinned;
   return (
     <div
       className="flight-menu absolute inset-0 z-40 flex flex-col bg-emerald-50 text-slate-900 font-bold"
       role="dialog"
-      aria-label="出動設定"
+      aria-label={title}
     >
       <header className="flex items-center justify-between text-white px-4 bg-gradient-to-r from-emerald-700 to-teal-600">
         <h2 className="flex gap-2 items-center">
-          <SlidersHorizontal size={19} />
-          出動設定
+          <Icon size={19} />
+          {title}
         </h2>
         <button
           type="button"
-          aria-label="設定を閉じる"
+          aria-label={title + 'を閉じる'}
           className="size-11 grid place-items-center"
           onClick={close}
         >
@@ -121,10 +133,7 @@ export function FlightMenu({
             {festival ? '飛んでいる間も、縦の赤い帯が来るよ。' : 'ボスのHPが半分になったら、縦の赤い帯のあとに横の帯が来るよ。'}バリアでも半分のダメージを受けるよ！
           </div>
         )}
-        <div className="bg-white rounded-xl border border-emerald-100 px-3">
-          <Sensitivity value={sensitivity} change={setSensitivity} />
-        </div>
-        <div className="flight-modes grid grid-cols-3 gap-1 text-xs">
+        {page === 'stage' && <div className="flight-modes grid grid-cols-2 gap-1 text-xs">
           <button className="mode-tab" aria-pressed={mode === 'stage'} onClick={() => setMode('stage')}>
             <MapPinned size={16} />
             ステージ
@@ -133,13 +142,22 @@ export function FlightMenu({
             <Swords size={16} />
             ボスラッシュ
           </button>
-          <button className="mode-tab" aria-pressed={festival} onClick={() => setMode('festival')}>
-            <PartyPopper size={16} />
-            収穫まつり
-          </button>
-        </div>
-        {festival ? (
-          <><FestivalRules /><FestivalRanking {...standing} /></>
+        </div>}
+        {settings ? (
+          <>
+            <div className="bg-white rounded-xl border border-emerald-100 px-3">
+              <Sensitivity value={sensitivity} change={setSensitivity} />
+            </div>
+            <button type="button" className="setting-row" aria-pressed={!muted} onClick={toggleSound}>
+              {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}音楽と効果音<span>{muted ? 'オフ' : 'オン'}</span>
+            </button>
+            <button type="button" className="setting-row" onClick={switchPlayer}>
+              <UsersRound size={20} />ユーザーの切替・記録の控え<span>ひらく</span>
+            </button>
+            <p className="text-center text-xs text-slate-600">難易度は、ステージと収穫まつりの両方に使うよ。</p>
+          </>
+        ) : festival ? (
+          <><FestivalRules /><FestivalRanking {...standing} fixed /></>
         ) : rush ? (
           <div className="bg-indigo-950 p-3 rounded-2xl text-white text-center">
             <div className="flex justify-center mb-2">
@@ -199,16 +217,16 @@ export function FlightMenu({
             </p>
           </>
         )}
-        <Daily data={daily} />
+        {!settings && <Daily data={daily} />}
       </div>
-      <footer className="shrink-0 bg-white px-3 py-2 text-center border-t border-emerald-100">
+      {!settings && <footer className="shrink-0 bg-white px-3 py-2 text-center border-t border-emerald-100">
         <button
           className="bg-orange-500 text-white min-h-11 w-full rounded-full text-sm shadow-md"
           onClick={() => (festival ? onFestival() : onStart(rush ? stages[0] : stage, rush))}
         >
           {festival ? '収穫まつりへ出発！' : rush ? 'ボスラッシュに挑戦！' : names[stage] + ' へ進む'}
         </button>
-      </footer>
+      </footer>}
     </div>
   );
 }

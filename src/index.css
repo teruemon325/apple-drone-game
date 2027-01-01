@@ -119,18 +119,7 @@ canvas {
   display: none;
 }
 
-.title-actions {
-  display: grid;
-  width: min(100%, 440px);
-  grid-template-columns: 1.16fr 1fr 1fr;
-  justify-items: center;
-  gap: 10px 8px;
-}
-.title-actions > :first-child, .title-actions > button:nth-child(5) {
-  grid-column: 1 / -1;
-}
-
-.title-actions button, .stage-actions button {
+.stage-actions button {
   min-height: 44px;
   touch-action: manipulation;
 }
@@ -148,25 +137,14 @@ canvas {
     padding: 1px 3px;
     line-height: 14px;
   }
-  .title-actions > button:not(.child-button) {
-    padding-inline: 9px !important;
-    font-size: 12px !important;
-  }
   .stage-actions {
     padding-inline: 4px;
   }
 }
 
 @container (max-width: 340px) {
-  .title-hints {
-    display: none;
-  }
   .title-screen, .pause-screen {
     padding: 8px;
-  }
-  .title-actions > button:not(.child-button) {
-    padding-inline: 5px !important;
-    gap: 3px;
   }
   .title-heading h1 {
     font-size: 27px;
@@ -192,16 +170,6 @@ canvas {
     max-width: 296px;
   }
   .title-heading > p {
-    display: none;
-  }
-  .title-actions {
-    gap: 7px 4px;
-  }
-  .title-actions > button:not(.child-button) {
-    font-size: 11px !important;
-    padding-inline: 3px !important;
-  }
-  .title-actions > button:not(.child-button) svg {
     display: none;
   }
   .playfield {
@@ -364,14 +332,10 @@ canvas {
     font-size: clamp(24px, 8dvh, 38px);
     margin-bottom: 5px;
   }
-  .title-heading > p:last-of-type, .title-hints {
+  .title-heading > p:last-of-type {
     display: none;
   }
 
-  .title-actions > button:not(.child-button) {
-    padding: 5px 9px;
-    font-size: 12px;
-  }
   .results-screen {
     padding: 8px;
   }
@@ -395,26 +359,8 @@ canvas {
     flex-direction: row;
     font-size: min(4.1cqw, 25px);
   }
-  .title-menu button.child-button {
-    padding: 5px 22px !important;
-    font-size: 18px !important;
-  }
 }
 
-.title-actions > button:nth-child(n+2):nth-child(-n+4) {
-  width: 100%;
-  padding: 4px 1px !important;
-  justify-content: center;
-  flex-direction: column;
-  gap: 1px;
-  border-radius: 16px;
-  font-size: clamp(11px, 3cqw, 13px) !important;
-}
-@media (orientation: landscape) and (max-height: 600px) {
-  .title-actions > button:nth-child(n+2):nth-child(-n+4) {
-    font-size: clamp(11px, 1.9cqw, 12px) !important;
-  }
-}
 
 /* Leave room for the badge notification and the quiz action on short screens. */
 @media (orientation: landscape) and (max-height: 390px) {
@@ -445,8 +391,7 @@ canvas {
 }
 
 .flight-menu button,
-.stage-quiz button,
-.title-actions button {
+.stage-quiz button {
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -867,33 +812,20 @@ canvas {
 }
 
 /* Keep both ways to start on one row, including short landscape screens. */
-.run-options {
-  width:min(100%,365px);
-  display:grid;
-  grid-template-columns:1.65fr 1fr;
-  gap:8px;
-  align-items:center;
-  font-weight:800;
-}
-.run-options button, .stage-actions button {
+.stage-actions button {
   border-radius:18px;
   white-space:nowrap;
   cursor:pointer;
   font-weight:800;
   line-height:1.25;
 }
-.resume-run, .stage-launch {
+.stage-launch {
   background:linear-gradient(#ff9925,#f56900);
   color:white;
   box-shadow:0 4px #bf430a,0 6px 12px #7c2d1230;
   font-size:clamp(16px,4.5cqw,21px);
 }
-.resume-run {padding:5px 2px}
-.resume-run small {display:block; font-size:clamp(11px,2.8cqw,12px); color:#562003}
-@media (orientation:landscape) and (max-width:740px) {
-  .resume-run small {font-size:11px}
-}
-.new-run, .stage-home {background:#fff; color:#065f46; border:2px solid #a7f3d0; font-size:clamp(12px,3.4cqw,15px)}
+.stage-home {background:#fff; color:#065f46; border:2px solid #a7f3d0; font-size:clamp(12px,3.4cqw,15px)}
 .stage-actions {
   display:grid;
   grid-template-columns:1.03fr 1fr 1.18fr;
@@ -908,7 +840,7 @@ canvas {
 }
 .stage-shop {background:#fde047; border:2px solid #fbbf24; color:#422006}
 .stage-shop span {max-width:100%; overflow:hidden; text-overflow:ellipsis}
-.stage-actions button:active, .run-options button:active {transform:translateY(2px); box-shadow:none}
+.stage-actions button:active {transform:translateY(2px); box-shadow:none}
 
 .farm-sign {
   display: inline-flex;
@@ -930,8 +862,6 @@ canvas {
     .title-screen {padding-block:6px}
     .title-heading h1 {font-size:8.2cqw}
     .title-screen > img {height:92%; object-position:center 50%; mask-image:linear-gradient(black 84%, transparent)}
-    .title-actions {row-gap:7px}
-    .title-actions button.child-button {padding-block:6px !important}
   }
   @container (max-width:310px) {
     .title-screen > img {height:78%; object-position:center 64%}
@@ -978,12 +908,16 @@ canvas {
 .school-tap:focus-visible {filter:drop-shadow(0 0 4px #2563eb) drop-shadow(0 0 3px #2563eb)}
 .school-hit {fill:none; stroke:transparent; stroke-width:22; stroke-linecap:round; pointer-events:stroke}
 .school-ripen {transition:opacity .6s, transform .6s}
-.school-count {font-size:17px; font-weight:800; fill:#14532d}
+.school-count {font-size:17px; font-weight:800; fill:#14532d; stroke:#fff; stroke-width:4px; stroke-linejoin:round; paint-order:stroke; pointer-events:none}
 .school-talk {
   display:flex; align-items:center; gap:8px; min-height:92px; max-height:56%; overflow-y:auto; flex-shrink:0;
   padding:8px 10px; background:white; border-top:2px solid #fde68a; font-size:13px; line-height:1.55;
 }
-.school-talk > img {width:48px; flex-shrink:0; align-self:flex-start}
+.school-terubo {position:relative; width:54px; flex-shrink:0; align-self:flex-start}
+.school-terubo img {width:100%}
+.school-terubo i {position:absolute; top:-6px; right:-5px; font-size:19px; line-height:1; font-style:normal}
+.school-talk[data-mood=hint] {background:#fffbe6}
+.school-talk [role=status] b {display:inline-block; margin-right:6px; padding:0 8px; border-radius:9px; background:#fde68a; color:#78350f; font-size:11px}
 .school-choice {
   position:absolute; inset:0; overflow-y:auto; display:flex; flex-direction:column; align-items:center; justify-content:safe center;
   gap:10px; padding:10px; text-align:center; font-size:14px;
@@ -1004,7 +938,7 @@ canvas {
 @container (min-width:520px) and (max-height:460px) {
   .school-body {flex-direction:row}
   .school-talk {width:38%; max-height:none; flex-direction:column; justify-content:safe center; border-top:0; border-left:2px solid #fde68a}
-  .school-talk > img {align-self:center}
+  .school-terubo {align-self:center; width:64px}
   .school-talk > div {flex:none; width:100%}
 }
 .talk-strip {
@@ -1029,7 +963,7 @@ canvas {
 .school-chart-fruit button {background:#fffbeb; padding:4px}
 .school-crates {position:absolute; inset:auto 8px 8px; display:flex; gap:8px}
 .school-crates button {flex:1; min-height:60px; border-radius:16px; border:3px solid #b45309; background:#fff7ed; font-size:13px; cursor:pointer; touch-action:manipulation}
-.school-crates span {display:block; font-size:20px; line-height:1.2}
+.school-crates svg {display:block; height:32px; margin:auto}
 .school-keys {position:absolute; inset:auto 6px 6px; display:flex; justify-content:space-between; pointer-events:none}
 .school-keys button {pointer-events:auto; width:44px; height:44px; border-radius:50%; background:#ffffffb3; color:#7c2d12; cursor:pointer; touch-action:manipulation}
 .school-choice > .school-name {align-items:center; justify-content:center; width:auto; min-height:44px}
@@ -1055,4 +989,167 @@ canvas {
 @media (prefers-reduced-motion:no-preference) {
   .decor-sway {animation:decor-sway 2.6s ease-in-out infinite alternate;transform-origin:-18px -40px}
   @keyframes decor-sway {from{transform:rotate(-3deg)} to{transform:rotate(5deg)}}
+}
+
+/* Home screen: one big start, three main pages, one quiet dock. */
+.title-menu {container-type:inline-size; position:relative; z-index:10; width:100%; max-width:460px; margin-inline:auto; display:flex; flex-direction:column; gap:clamp(6px,2cqw,10px); font-weight:800}
+.title-menu button {cursor:pointer; touch-action:manipulation; font-weight:800}
+.title-menu button:active {transform:translateY(2px)}
+.title-terubo {display:flex; align-items:center; gap:4px; align-self:flex-start; max-width:100%; margin-bottom:-4px; text-align:left}
+.title-terubo img {width:clamp(54px,21cqw,104px); flex-shrink:0; filter:drop-shadow(0 3px 3px #06281f80)}
+.title-terubo span {position:relative; padding:5px 10px; border-radius:14px; background:#fffef5; border:2px solid #0f766e; color:#134e4a; font-size:clamp(11px,3.2cqw,14px); line-height:1.4}
+.title-terubo span::before {content:''; position:absolute; left:-7px; top:50%; width:10px; height:10px; background:inherit; border:inherit; border-width:0 0 2px 2px; transform:translateY(-50%) rotate(45deg)}
+.title-start {display:grid; gap:8px}
+.title-start.has-resume {grid-template-columns:2.3fr 1fr}
+.title-go {min-height:clamp(54px,16cqw,72px); border-radius:24px; border:3px solid #fff; background:linear-gradient(#ffa62b,#f26a00); color:#fff; box-shadow:0 5px #b8400a,0 9px 16px #431407a0; line-height:1.2; text-shadow:0 2px 2px #9a3412}
+.title-go span {display:flex; align-items:center; justify-content:center; gap:6px; font-size:clamp(22px,7cqw,32px)}
+.title-go small {display:block; margin-top:1px; font-size:clamp(11px,3.1cqw,13px); color:#fff8e6}
+.title-go svg {width:1em; height:1em}
+.title-again {border-radius:20px; border:2px solid #fff; background:#fffbeb; color:#9a3412; font-size:clamp(13px,3.8cqw,16px); box-shadow:0 4px #d6c9a4}
+.title-cards {display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(5px,1.8cqw,9px); margin-top:3px}
+.title-cards button {position:relative; display:flex; flex-direction:column; align-items:center; min-width:0; min-height:72px; padding:4px 1px 5px; border-radius:18px; border:3px solid #7cc4f5; background:linear-gradient(#fff,#e4f4ff); color:#0c4a6e; line-height:1.25; box-shadow:0 3px #2f7fb3}
+.title-cards [data-kind=festival] {border-color:#fbb455; background:linear-gradient(#fff,#ffefd2); color:#9a3412; box-shadow:0 3px #c26a12}
+.title-cards [data-kind=school] {border-color:#7ed07a; background:linear-gradient(#fff,#e3fadb); color:#14532d; box-shadow:0 3px #39853a}
+.title-cards svg {height:clamp(32px,10.5cqw,50px); width:auto}
+.title-cards b {font-size:clamp(12px,4cqw,17px); white-space:nowrap}
+.title-cards small {font-size:11px; opacity:.85; white-space:nowrap}
+.title-cards em {position:absolute; top:-9px; right:-3px; padding:1px 7px; border-radius:10px; background:#e11d48; border:2px solid #fff; color:#fff; font-size:11px; font-style:normal}
+.title-dock {display:grid; grid-template-columns:repeat(6,1fr); gap:2px; padding:3px; border-radius:16px; background:#0b3b31d9; margin-top:2px}
+.title-dock button {display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; min-height:46px; border-radius:12px; color:#fff; font-size:11px; line-height:1.25; white-space:nowrap}
+.title-dock button:hover {background:#ffffff22}
+.title-dock svg {width:18px; height:18px; color:#fde68a}
+.title-dock small {font-size:11px; color:#fde68a; line-height:1.1}
+.setting-row {display:flex; align-items:center; gap:10px; width:100%; min-height:48px; padding:0 14px; border-radius:12px; border:1px solid #d1fae5; background:#fff; font-size:13px; color:#1e3a34}
+.setting-row span {margin-left:auto; padding:3px 12px; border-radius:12px; background:#047857; color:#fff; font-size:12px}
+.setting-row[aria-pressed=false] span {background:#64748b}
+@media (orientation:landscape) and (min-width:480px) and (max-height:600px),
+       (orientation:landscape) and (min-width:480px) and (any-pointer:coarse) {
+  .title-screen {gap:8px; padding-block:6px}
+  .title-heading h1 {flex-direction:row; font-size:min(4.1cqw,34px); margin-bottom:2px}
+  .title-menu {max-width:520px}
+  .title-terubo {align-self:center}
+}
+@media (orientation:landscape) and (min-width:480px) and (max-height:430px) {
+  .title-screen {padding-block:4px; gap:5px}
+  .title-heading .farm-sign, .title-heading > p {display:none}
+  .title-menu {gap:5px; max-width:400px}
+  .title-terubo {margin:0 0 -2px}
+  .title-terubo img {width:38px; margin-block:-3px}
+  .title-terubo span {padding:2px 10px; font-size:11px; border-width:1.5px; border-radius:10px}
+  .title-terubo span::before {width:7px; height:7px; left:-5px; border-width:0 0 1.5px 1.5px}
+  .title-heading > div:last-child {flex-wrap:nowrap; padding:2px 8px; column-gap:6px; white-space:nowrap}
+  .title-heading > div:last-child span {font-size:11px; padding-left:0}
+  .title-go {min-height:48px; border-radius:18px}
+  .title-go span {font-size:20px}
+  .title-cards button {min-height:60px; padding-block:2px 3px; border-radius:14px}
+  .title-cards svg {height:26px}
+  .title-cards b {font-size:clamp(11.5px,4cqw,14px)}
+  .title-cards button {border-width:2px}
+  .title-dock button {min-height:44px}
+  .title-dock svg {width:15px; height:15px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .title-terubo img {animation:terubo-hop .5s ease-out}
+  .title-go[data-first=true] {animation:title-call 1.5s ease-in-out infinite}
+  .title-cards em {animation:title-call 1.5s ease-in-out infinite}
+  @keyframes terubo-hop {0%{transform:translateY(0)} 40%{transform:translateY(-14%) rotate(-4deg)} 100%{transform:none}}
+  @keyframes title-call {50%{transform:scale(1.035)}}
+}
+
+/* Harvest festival: trophies, and a result screen worth another flight. */
+.festival-ranking {border-radius:16px; border:1px solid #fde68a; background:#fff; padding:8px; text-align:left; font-size:12px; color:#1e293b; font-weight:800}
+.festival-ranking h3 {text-align:center; font-size:14px; color:#9a3412}
+.festival-ranking h3 small {margin-left:6px; font-size:11px; color:#78716c}
+.festival-ranking [role=group] {display:grid; grid-template-columns:repeat(3,1fr); gap:3px; margin:5px 0; padding:3px; border-radius:12px; background:#ffedd5}
+.festival-ranking [role=group] button {min-height:44px; margin:-4px 0; background-clip:content-box; padding:4px 0; border-radius:14px; font-size:12px; color:#9a3412; cursor:pointer; touch-action:manipulation}
+.festival-ranking [aria-pressed=true] {background-color:#ea580c; color:#fff !important}
+.festival-ranking li {display:flex; align-items:center; gap:8px; margin-top:4px; padding:3px 8px; border-radius:10px; background:#f8fafc; line-height:1.3}
+.festival-ranking li[data-place="1"] {background:linear-gradient(90deg,#fff3b8,#fffbe8)}
+.festival-ranking li[data-me=true] {outline:2px solid #f59e0b}
+.festival-place {width:30px; text-align:center; flex-shrink:0}
+.festival-result {position:absolute; inset:0; overflow:hidden; display:flex; flex-direction:column; background:linear-gradient(#fbbf24,#e1443f); font-weight:800; text-align:center}
+.festival-result[data-fresh=true] {background:linear-gradient(#ffcf33,#f0662b)}
+.festival-body {position:relative; flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:8px 10px; display:flex; flex-direction:column; gap:8px}
+.festival-body > * {width:100%; max-width:380px; margin-inline:auto}
+.festival-body > :first-child {margin-top:auto}
+.festival-body > :last-child {margin-bottom:auto}
+.festival-hero h2 {font-size:28px; line-height:1.2; color:#fff; text-shadow:0 2px 0 #b4400f,0 4px 8px #7c2d1280}
+[data-fresh=true] .festival-hero h2 {font-size:33px}
+.festival-terubo {display:flex; align-items:center; gap:4px; text-align:left}
+.festival-terubo img {width:80px; flex-shrink:0; filter:drop-shadow(0 3px 3px #7c2d1260)}
+.festival-terubo p {padding:6px 10px; border-radius:14px; background:#fffef5; color:#7c2d12; font-size:13px; line-height:1.45}
+.festival-terubo p b {display:block; color:#e11d48; font-size:14px}
+.festival-score {margin-top:4px; padding:6px 10px; border-radius:16px; background:#fff; color:#334155; font-size:13px}
+.festival-score em {display:inline-block; margin-left:4px; padding:0 8px; border-radius:10px; background:#dcfce7; color:#166534; font-size:11px; font-style:normal}
+.festival-points {font-size:34px; line-height:1.15; color:#e11d48; font-variant-numeric:tabular-nums}
+.festival-points small {font-size:14px}
+.festival-diff {display:flex; justify-content:center; align-items:center; gap:8px; font-size:12px}
+.festival-diff b {padding:1px 10px; border-radius:12px; background:#e2e8f0; color:#334155; font-size:14px; font-variant-numeric:tabular-nums}
+.festival-diff[data-up=true] b {background:#16a34a; color:#fff}
+.festival-result footer {position:relative; flex-shrink:0; display:grid; grid-template-columns:1fr 1fr; gap:7px; width:100%; max-width:400px; margin-inline:auto; padding:8px 10px}
+.festival-result footer button {display:flex; align-items:center; justify-content:center; gap:5px; min-height:44px; border-radius:24px; font-size:13px; cursor:pointer; touch-action:manipulation}
+.festival-result footer .festival-retry {grid-column:1/-1; min-height:52px; border:3px solid #fff; background:linear-gradient(#3fc46b,#0f9147); color:#fff; font-size:18px; box-shadow:0 4px #08602d}
+.festival-shop {background:#fde047; color:#422006}
+.festival-home {border:2px solid #fff; color:#fff}
+.festival-rays {position:absolute; left:50%; top:24%; width:220%; aspect-ratio:1; translate:-50% -50%; background:repeating-conic-gradient(#fff5 0 12deg,#fff0 12deg 24deg); border-radius:50%; mask-image:radial-gradient(#000,transparent 65%)}
+.confetti {position:absolute; inset:0; overflow:hidden; pointer-events:none}
+.confetti i {position:absolute; top:-24px; border-radius:2px}
+@media (prefers-reduced-motion:reduce) { .confetti {display:none} }
+@media (prefers-reduced-motion:no-preference) {
+  .festival-rays {animation:farm-turn 40s linear infinite}
+  .confetti i {animation:confetti-fall 4s linear infinite}
+  [data-fresh=true] .festival-terubo img {animation:terubo-joy .75s ease-in-out infinite alternate}
+  [data-fresh=true] .festival-points {animation:record-pop .6s .15s both cubic-bezier(.3,1.7,.5,1)}
+  @keyframes confetti-fall {to {top:104%; transform:translateX(24px) rotate(560deg)}}
+  @keyframes terubo-joy {from{transform:translateY(5px) rotate(-5deg)} to{transform:translateY(-9px) rotate(6deg)}}
+  @keyframes record-pop {from{transform:scale(.4); opacity:0}}
+}
+@media (orientation:landscape) and (min-width:480px) and (max-height:600px),
+       (orientation:landscape) and (min-width:480px) and (any-pointer:coarse) {
+  .festival-body {flex-direction:row; align-items:center}
+  .festival-body > * {flex:1; min-width:0; margin-block:auto !important}
+  .festival-result footer {max-width:none; grid-template-columns:1.6fr 1fr 1fr; padding-block:5px 7px}
+  .festival-result footer .festival-retry {grid-column:auto; min-height:48px; font-size:16px}
+  .festival-terubo img {width:62px}
+}
+
+/* Lesson pictures in motion. Everything ends in a clear still image. */
+.school-year {display:grid; grid-template-columns:repeat(4,1fr); gap:4px; font-size:11px; line-height:1.3; text-align:center}
+.school-year li {padding:4px 2px; border-radius:12px; background:#e0f2fe; color:#0c4a6e}
+.school-year li:nth-child(2) {background:#fce7f3; color:#831843}
+.school-year li:nth-child(3) {background:#dcfce7; color:#14532d}
+.school-year li:nth-child(4) {background:#ffedd5; color:#7c2d12}
+.school-year b {display:block; font-size:14px}
+.school-falling, .school-petal, .school-sparkle {opacity:0; pointer-events:none}
+.school-falling, .school-pop {transform-box:fill-box; transform-origin:center}
+.school-grow {transition:transform .7s cubic-bezier(.3,1.6,.5,1)}
+.school-choice .school-leaf {filter:drop-shadow(0 4px 4px #0003)}
+@media (prefers-reduced-motion:no-preference) {
+  .school-falling {animation:school-fall .95s cubic-bezier(.5,0,.9,.6) both}
+  .school-petal {animation:school-petal .9s .75s ease-in both; animation-delay:calc(.75s + var(--i,0) * .09s)}
+  .school-set {animation:school-set .7s 1.15s cubic-bezier(.3,1.6,.5,1) both}
+  .school-sparkle {animation:school-sparkle .8s ease-out both}
+  .school-flying {animation:school-fly .6s ease-in-out both}
+  .school-fade {animation:school-fade .6s .45s both}
+  .school-pop {animation:school-pop .3s ease-out both}
+  [data-mood=happy] .school-terubo img {animation:terubo-hop .55s ease-out}
+  [data-mood=done] .school-terubo img {animation:terubo-joy .5s ease-in-out 6 alternate}
+  [data-mood=hint] .school-terubo img {animation:terubo-think .7s ease-in-out}
+  .school-terubo i {animation:school-pop .35s ease-out both}
+  @keyframes school-fall {0%{opacity:1; transform:none} 70%{opacity:1} 100%{opacity:0; transform:translate(var(--dx),190px) rotate(var(--spin))}}
+  @keyframes school-petal {0%{opacity:1; transform:none} 100%{opacity:0; transform:translateY(-16px) scale(.6) rotate(50deg)}}
+  @keyframes school-set {from{transform:scale(0)} to{transform:none}}
+  @keyframes school-sparkle {0%{opacity:0; transform:scale(.3)} 35%{opacity:1} 100%{opacity:0; transform:scale(1.5) rotate(25deg)}}
+  @keyframes school-fly {0%{transform:translate(var(--fx),var(--fy)) scale(1.5)} 30%{transform:translate(var(--fx),calc(var(--fy) - 14px)) scale(1.6)} 100%{transform:none}}
+  @keyframes school-fade {to{opacity:0}}
+  @keyframes school-pop {from{transform:scale(.5); opacity:0}}
+  @keyframes terubo-think {30%{transform:rotate(-9deg)} 70%{transform:rotate(7deg)}}
+}
+@media (prefers-reduced-motion:reduce) { .school-fade {opacity:0} }
+@media (orientation:landscape) and (min-width:480px) and (max-height:350px) {
+  .festival-body {padding-block:4px}
+  .festival-hero h2, [data-fresh=true] .festival-hero h2 {font-size:22px}
+  .festival-terubo p {padding:3px 8px; font-size:12px; line-height:1.35}
+  .festival-score {padding-block:3px; line-height:1.35}
+  .festival-points {font-size:26px}
 }

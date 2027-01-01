@@ -5,7 +5,8 @@ import { patrolRound, plants, shuffle, type Job } from '../school';
 import { soundManager } from '../sound';
 import type { AppleVariety } from '../types';
 import { extraViews } from './SchoolGames';
-import { BugImage, HintButton, Flower, FRUIT, Image, LEAF, scenePoint, Scene, Tap, YoungFruit, type JobProps } from './schoolParts';
+import { APPLE, Basket, basketSlot, BigLeaf, Bough, Canopy, Falling, Flower, Flying, GreenApple, Leaf, Leaves, Sparkle, Trunk, YoungFruit } from './schoolArt';
+import { BugImage, Choice, HintButton, Image, scenePoint, Scene, Tap, type JobProps } from './schoolParts';
 
 const keep = [
   'M160 176Q110 164 46 122', 'M160 176Q212 164 276 122', 'M160 138Q122 104 84 46', 'M160 138Q198 104 238 46',
@@ -22,21 +23,28 @@ const Prune: FC<JobProps> = ({ say, miss, done }) => {
   const [cut, setCut] = useState<number[]>([]);
   const crowded = useMemo(() => shuffle(layouts)[0].map(([d, why]) => ({ d, why })), []);
   return (
-    <Scene sky="#c7dcf7" hill="#f5f8ff" label="冬のりんごの木">
+    <Scene season="winter" label="冬のりんごの木">
       {[70, 160, 250].map((x, i) => (
-        <path key={x} d={`M${x - 14} -20L${x + 14} -20L${x + 34} 190L${x - 34} 190Z`} fill="#ffe98a"
-          opacity={0.07 + Math.max(0, cut.length - i) * 0.1} />
+        <path key={x} d={`M${x - 14} -20L${x + 14} -20L${x + 34} 190L${x - 34} 190Z`} fill="url(#s-beam)" pointerEvents="none"
+          className="school-ripen" opacity={0.05 + Math.max(0, cut.length - i) * 0.11} />
       ))}
-      <path d="M138 232Q152 190 150 128L170 128Q168 190 184 232Z" fill="#7a4b32" />
+      <Trunk snow d="M130 240Q151 204 149 128Q160 120 171 128Q169 204 192 240Z" />
       {keep.map((d, i) => (
         <Tap key={d} label="外へ広がる太い枝" onTap={() => miss('外へ広がる太い枝は、実をつける大事な枝。残しておこう！')}>
           <path d={d} className="school-hit" />
-          <path d={d} fill="none" stroke="#7a4b32" strokeWidth="11" strokeLinecap="round" />
-          <path d={d} fill="none" stroke="#a66b46" strokeWidth="3" strokeLinecap="round" />
+          <Bough d={d} w={11} />
+          <path d={['M62 126Q76 133 92 141', 'M258 126Q244 133 228 141', 'M92 50Q100 62 110 76', 'M230 50Q222 62 212 76'][i]} stroke="#fff" strokeWidth="6" strokeLinecap="round" fill="none" />
           {[0, 1].map(n => <circle key={n} cx={[46, 276, 84, 238][i] + (i % 2 ? -1 : 1) * n * 24}
-            cy={[122, 122, 46, 46][i] + n * (i < 2 ? 15 : 34)} r="5" fill="#b9d27c" stroke="#64833a" />)}
+            cy={[122, 122, 46, 46][i] + n * (i < 2 ? 15 : 34)} r="4.5" fill="#d9b08c" stroke="#3a2417" strokeWidth="2" />)}
         </Tap>
       ))}
+      {crowded.map(({ d }, i) => {
+        const [, x, y] = d.match(/M(\d+) (\d+)/)!;
+        return cut.includes(i) && <g key={d} pointerEvents="none">
+          <ellipse cx={x} cy={y} rx="5" ry="4.5" fill="#f3d6a2" stroke="#3a2417" strokeWidth="2" />
+          <Falling spin={i % 2 ? 34 : -30} dx={i % 2 ? 22 : -22}><Bough d={d} w={6} tone="young" /></Falling>
+        </g>;
+      })}
       {crowded.map(({ d, why }, i) => !cut.includes(i) && (
         <Tap key={d} label={why} onTap={() => {
           const next = [...cut, i];
@@ -47,8 +55,7 @@ const Prune: FC<JobProps> = ({ say, miss, done }) => {
           } else say(`チョキン！ いいね、あと${crowded.length - next.length}本。`);
         }}>
           <path d={d} className="school-hit" />
-          <path d={d} fill="none" stroke="#5b4038" strokeWidth="6" strokeLinecap="round" />
-          <path d={d} fill="none" stroke="#c19a7b" strokeWidth="1.6" strokeLinecap="round" />
+          <Bough d={d} w={6} tone="young" />
         </Tap>
       ))}
     </Scene>
@@ -82,7 +89,7 @@ const Pollen: FC<JobProps> = ({ variety, say, miss, done }) => {
   }
   if (!chosen && variety === 'JONAGOLD') {
     return (
-      <div className="school-choice" style={{ background: 'linear-gradient(#bce8ff,#a8dc8c)' }}>
+      <Choice season="spring">
         <p>顕微鏡で見ると、ほとんど芽が出ていない花粉があるよ。受粉に使えないのはどれ？</p>
         <div>
           {dishes.map(id => (
@@ -105,12 +112,12 @@ const Pollen: FC<JobProps> = ({ variety, say, miss, done }) => {
             </button>
           ))}
         </div>
-      </div>
+      </Choice>
     );
   }
   if (!chosen) {
     return (
-      <div className="school-choice" style={{ background: 'linear-gradient(#bce8ff,#a8dc8c)' }}>
+      <Choice season="spring">
         <p>「{apples[variety].name}」の花につけるのは、どっちの花粉？</p>
         <div>
           {choices.map(id => (
@@ -128,24 +135,25 @@ const Pollen: FC<JobProps> = ({ variety, say, miss, done }) => {
             </button>
           ))}
         </div>
-      </div>
+      </Choice>
     );
   }
   return (
-    <Scene sky="#bce8ff" hill="#9ad47c" label="春のりんごの花" onPointerDown={move} onPointerMove={move}>
-      <path d="M-20 170Q70 90 160 96T340 70M90 122Q110 80 116 40M210 88Q190 70 184 56M160 96Q190 130 204 124" fill="none"
-        stroke="#8a5a3c" strokeWidth="9" strokeLinecap="round" />
+    <Scene season="spring" label="春のりんごの花" onPointerDown={move} onPointerMove={move}>
+      <Bough w={9} d="M-200 210L-20 170Q70 90 160 96T340 70L520 40M90 122Q110 80 116 40M210 88Q190 70 184 56M160 96Q190 130 204 124" />
+      <Leaves at={[[30, 118, -40], [86, 100, -70], [148, 92, 150], [232, 78, 20], [166, 64, -60], [300, 78, 150], [224, 100, 120]]} />
       {blossoms.map(([x, y], i) => (
         <g key={x + '-' + y} transform={`translate(${x} ${y})`}>
           <Tap label={touched.current.has(i) ? '受粉した花' : '花'} disabled={touched.current.has(i)} onTap={() => touch(i)}>
-            <circle r="26" fill={touched.current.has(i) ? '#fff3b0' : '#fff'} opacity={touched.current.has(i) ? 0.75 : 0.25} />
-            <Flower on={touched.current.has(i)} />
+            <circle r="27" fill={touched.current.has(i) ? '#fff3b0' : '#fff'} opacity={touched.current.has(i) ? 0.55 : 0.4} />
+            <Flower fruit on={touched.current.has(i)} />
           </Tap>
         </g>
       ))}
       <g transform={`translate(${brush.x} ${brush.y})`} pointerEvents="none">
-        <path d="M4 6L26 44" stroke="#a66b46" strokeWidth="6" strokeLinecap="round" />
-        <circle r="12" fill="#fff6c9" stroke="#eab308" strokeWidth="2" />
+        <Bough d="M4 6L26 44" w={4} tone="young" />
+        <path d="M-12 1Q-14 -11 -3 -12Q7 -15 12 -5Q16 6 5 11Q-7 15 -12 1Z" fill="#fffbe6" stroke="#c98a06" strokeWidth="2" />
+        {[[-5, -5], [3, -7], [6, 1], [-3, 4], [2, 7]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="2.4" fill="#ffc21c" />)}
       </g>
       <text x="160" y="238" textAnchor="middle" className="school-count">{count} / {blossoms.length}</text>
     </Scene>
@@ -162,13 +170,15 @@ const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
   ]), []);
   const sides = [[86, 110], [234, 110], [110, 172], [210, 172]];
   return (
-    <Scene sky="#a9e4ff" hill="#7cc46c" label={second ? '4つの枝先の実' : 'ひとかたまりの小さな実'}>
+    <Scene season="summer" label={second ? '4つの枝先の実' : 'ひとかたまりの小さな実'}>
       {!second ? (
         <>
-          <path d="M160 -10V70" stroke="#8a5a3c" strokeWidth="12" strokeLinecap="round" />
-          <path d="M160 62Q90 20 40 52Q90 80 160 62M160 62Q230 20 280 52Q230 80 160 62" fill="#4b9f4a" />
+          <Bough d="M160 -400V58" w={12} />
+          <Leaves at={[[150, 62, -74, 1.9], [170, 62, 74, 1.9], [156, 50, -38, 1.2], [164, 50, 38, 1.2]]} />
           {sides.map(([x, y], i) => !gone.includes(i) && <path key={x} d={`M160 62Q${(x + 160) / 2} 70 ${x + 6} ${y - 28}`}
             fill="none" stroke="#6b8b3a" strokeWidth="4" />)}
+          <path d="M160 60Q163 74 166 88" stroke="#6b8b3a" strokeWidth="5" strokeLinecap="round" />
+          {sides.map(([x, y], i) => gone.includes(i) && <g key={x} transform={`translate(${x} ${y})`}><Falling spin={i % 2 ? 80 : -80}><YoungFruit r={0.82} /></Falling></g>)}
           {sides.map(([x, y], i) => !gone.includes(i) && (
             <g key={x} transform={`translate(${x} ${y})`}>
               <Tap label="まわりの実" onTap={() => {
@@ -179,7 +189,7 @@ const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
                 window.setTimeout(() => {
                   setSecond(true);
                   say('次は4つの枝先から、育てる実を1つだけ残すよ。いちばん元気な実はどれ？');
-                }, 500);
+                }, 1000);
               }}>
                 <circle r="30" fill="transparent" />
                 <YoungFruit r={0.82} />
@@ -189,13 +199,16 @@ const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
           <g transform="translate(160 126)">
             <Tap label="まん中の実" onTap={() => miss('まん中の実は大きく育ちやすいよ。まわりの実を取ろう！')}>
               <circle r="30" fill="transparent" />
-              <YoungFruit r={1.12} />
+              <YoungFruit r={1.12 + gone.length * 0.13} />
+              {gone.length === 4 && <Sparkle />}
             </Tap>
           </g>
         </>
       ) : (
         <>
-          <path d="M-10 60Q160 20 330 60M44 52V92M122 40V92M200 40V92M278 52V92" stroke="#8a5a3c" strokeWidth="9" fill="none" />
+          <Bough d="M-170 88L-10 60Q160 20 330 60L490 88M44 52V92M122 40V92M200 40V92M278 52V92" w={9} />
+          <Leaves at={[44, 122, 200, 278].flatMap(x => [[x - 3, 90, -62, 0.9], [x + 3, 90, 62, 0.9]])} />
+          {kept !== null && candidates.map((c, i) => i !== kept && <g key={c.label} transform={`translate(${44 + i * 78} 134)`}><Falling spin={i % 2 ? 80 : -80}><YoungFruit r={c.r} hurt={c.hurt} /></Falling></g>)}
           {candidates.map((c, i) => (kept === null || kept === i) && (
             <g key={c.label} transform={`translate(${44 + i * 78} 134)`}>
               <Tap label={c.label} disabled={kept !== null} onTap={() => {
@@ -206,8 +219,9 @@ const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
                   ? '実を4分の1にへらしたよ。もったいない？ でも残った実に栄養が集まって、大きく育つんだ。「ふじ」は枝先の芽4つに実1つがめやす。'
                   : 'もったいない？ でも実の数をへらすと、残った実に栄養が集まって大きく育つんだ。残す数は品種や木の元気さで変わるよ。');
               }}>
-                <rect x="-37" y="-46" width="74" height="88" rx="18" fill="#fff" opacity=".35" />
-                <YoungFruit r={c.r} hurt={c.hurt} />
+                <rect x="-37" y="-46" width="74" height="88" rx="18" fill="#fff" opacity=".4" />
+                <YoungFruit r={kept === i ? 1.45 : c.r} hurt={c.hurt} />
+                {kept === i && <Sparkle />}
               </Tap>
             </g>
           ))}
@@ -231,13 +245,10 @@ const Patrol: FC<JobProps> = ({ bugBook, say, miss, done }) => {
     setSolved(true);
   }
   return (
-    <div className="school-choice" style={{ background: 'linear-gradient(#a9e4ff,#6fbf66)' }}>
+    <Choice season="summer">
       <p>葉っぱに虫がいたよ！　{i + 1} / {round.length}</p>
       <div className="school-leaf">
-        <svg viewBox="0 0 200 110" aria-hidden="true">
-          <path d="M6 62Q50 -12 150 14Q186 26 196 54Q160 112 80 104Q30 98 6 62Z" fill="#3f9748" stroke="#23692f" strokeWidth="4" />
-          <path d="M10 62Q100 40 190 54M60 54L84 22M60 54L80 92M110 48L136 20M110 48L132 94" stroke="#8fd07c" strokeWidth="3" fill="none" />
-        </svg>
+        <svg viewBox="-8 0 208 112" aria-hidden="true"><BigLeaf /></svg>
         <BugImage bug={bug} />
       </div>
       <div className="school-name">
@@ -261,7 +272,7 @@ const Patrol: FC<JobProps> = ({ bugBook, say, miss, done }) => {
           }}>{i + 1 < round.length ? '次の葉っぱへ' : '見回りをおわる'}</button>
         )}
       </div>
-    </div>
+    </Choice>
   );
 };
 
@@ -276,21 +287,25 @@ const Coloring: FC<JobProps> = ({ variety, say, miss, done }) => {
   if (!red) {
     const late = () => done(`そのとおり！「${a.name}」は赤くならない品種。赤く色づけるための葉つみや玉回しがいらないから、葉を残して栄養を作ってもらおう。`);
     return (
-      <div className="school-choice" style={{ background: 'linear-gradient(#ffe2b0,#a9c75f)' }}>
+      <Choice season="autumn">
         <p>「{a.name}」は熟しても赤くならないよ。どう育てる？</p>
         <div className="school-leaf"><img src={appleSprite(variety).src} alt={a.name} /></div>
         <div>
           <button type="button" onClick={() => miss('葉は日光をあびて、実の栄養を作っているよ。取りすぎると甘くなりにくいんだ。')}>葉をたくさん取る</button>
           <button type="button" onClick={() => { soundManager.playCorrect(); late(); }}>葉を残して見守る</button>
         </div>
-      </div>
+      </Choice>
     );
   }
   return (
-    <Scene sky="#ffe2b0" hill="#a9c75f" label="秋のりんご">
-      <circle cx="52" cy="40" r="25" fill="#ffd43b" stroke="#fff3bf" strokeWidth="6" />
-      <path d="M72 54L128 104L176 84L86 40Z" fill="#fff3a3" opacity={open ? 0.7 : 0.16} />
-      <path d="M340 30Q230 20 160 66V104" stroke="#8a5a3c" strokeWidth="10" fill="none" strokeLinecap="round" />
+    <Scene season="autumn" sun={false} label="秋のりんご">
+      <g transform="translate(52 40)" pointerEvents="none">
+        {Array.from({ length: 10 }, (_, i) => <path key={i} d="M-5 -29L0 -41L5 -29Z" transform={`rotate(${i * 36})`} fill="#ffb81c" stroke="#b96a00" strokeWidth="1.5" />)}
+        <circle r="25" fill="#ffd93b" stroke="#b96a00" strokeWidth="2.5" /><ellipse cx="-8" cy="-10" rx="8" ry="5" fill="#fff8c9" opacity=".8" />
+      </g>
+      <path d="M72 62L112 138L196 104L86 46Z" fill="url(#s-beam)" opacity={0.18 + off.length * 0.2} className="school-ripen" pointerEvents="none" />
+      <Bough d="M520 20L340 30Q230 20 160 66V104" w={10} />
+      <Leaves gold at={[[300, 26, 30], [226, 36, 160], [318, 30, 160]]} />
       <g transform="translate(160 150)">
         <Tap label="りんごを回す" disabled={!open || turn >= 3} onTap={() => {
           const next = turn + 1;
@@ -300,15 +315,19 @@ const Coloring: FC<JobProps> = ({ variety, say, miss, done }) => {
           else done('ぜんたいが赤く色づいたよ！ 葉つみは早すぎたり取りすぎたりすると、甘さが下がるんだ。');
         }}>
           <g transform="scale(2.5)">
-            <path d={FRUIT} fill="#c9d968" stroke="#fff" strokeWidth="1.6" />
-            <path d={FRUIT} fill={a.skin} opacity={[0, 0.3, 0.65, 1][turn]} className="school-ripen" />
+            <radialGradient id="s-skin" cx=".36" cy=".3" r=".8"><stop stopColor={a.highlight} /><stop offset=".5" stopColor={a.skin} /><stop offset="1" stopColor={a.shade} /></radialGradient>
+            <path d="M0 -16Q1 -24 0 -30" stroke="#3a2417" strokeWidth="3" fill="none" strokeLinecap="round" />
+            <path d={APPLE} fill="#d5e27a" stroke="#3a2417" strokeWidth="1.8" />
+            <path d={APPLE} fill="url(#s-skin)" opacity={[0.08, 0.38, 0.7, 1][turn]} className="school-ripen" />
             <path d="M-13 -13Q-18 0 -11 12M0 -16Q-4 0 0 16M13 -13Q18 0 11 12" stroke={a.highlight} strokeWidth="1.7" fill="none"
               opacity=".75" className="school-ripen" transform={`translate(${[0, 4, -4, 0][turn]} 0)`} />
             <ellipse cx="-11" cy="-9" rx="3.5" ry="6" fill="#fff" opacity=".6" />
           </g>
           {open && turn < 3 && <path d="M-36 60Q0 82 36 60M36 60L24 58M36 60L30 72" stroke="#9a3412" strokeWidth="5" fill="none" strokeLinecap="round" />}
+          {turn === 3 && <g transform="scale(2.4)"><Sparkle /></g>}
         </Tap>
       </g>
+      {leaves.map(([x, y, angle], i) => off.includes(i) && <g key={x} transform={`translate(${x} ${y})`}><Falling spin={120}><g transform={`rotate(${angle}) translate(0 16) scale(1.35)`}><Leaf /></g></Falling></g>)}
       {leaves.map(([x, y, angle], i) => !off.includes(i) && (
         <g key={x} transform={`translate(${x} ${y}) rotate(${angle})`}>
           <Tap label={i < 3 ? '日光をさえぎる葉' : '実にかからない葉'} onTap={() => {
@@ -319,8 +338,7 @@ const Coloring: FC<JobProps> = ({ variety, say, miss, done }) => {
             say(next.length < 3 ? `日光が少し当たったよ。かげを作る葉はあと${3 - next.length}まい。` : 'よし！ 今度は実をタップして、回しながら日光を当てよう！');
           }}>
             <circle cy="-12" r="26" fill="transparent" />
-            <path d={LEAF} transform="translate(0 16) scale(1.35)" fill="#4f9a3f" stroke="#2b6a2c" strokeWidth="1.5" />
-            <path d="M0 14V-36" stroke="#a5d67c" strokeWidth="2" />
+            <g transform="translate(0 16) scale(1.35)"><Leaf /></g>
           </Tap>
         </g>
       ))}
@@ -333,9 +351,12 @@ const Harvest: FC<JobProps> = ({ variety, say, miss, done }) => {
   const ripe = useMemo(() => shuffle([1, 1, 1, 1, 1, 0, 0, 0, 0]), []);
   const [got, setGot] = useState<number[]>([]);
   return (
-    <Scene sky="#ffdca8" hill="#b6c968" label="収穫をむかえた木">
-      <path d="M146 250L150 150H174L182 250Z" fill="#7a4b32" />
-      <path d="M26 156Q-8 110 34 70Q40 18 104 22Q160 -14 212 22Q278 16 290 70Q332 114 288 160Q250 206 190 194Q150 214 110 192Q56 206 26 156Z" fill="#4b8b41" />
+    <Scene season="autumn" label="収穫をむかえた木">
+      <Trunk d="M134 246Q150 212 149 150H173Q172 212 190 246Z" />
+      <Canopy d="M26 156Q-8 110 34 70Q40 18 104 22Q160 -14 212 22Q278 16 290 70Q332 114 288 160Q250 206 190 194Q150 214 110 192Q56 206 26 156Z" />
+      <g transform="translate(252 214)"><Basket>
+        {got.map((i, n) => { const [x, y] = basketSlot(n); return <Flying key={i} fx={spots[i][0] - 252 - x} fy={spots[i][1] - 214 - y}><Image src={appleSprite(variety).src} x={x} y={y} size={34} /></Flying>; })}
+      </Basket></g>
       {spots.map(([x, y], i) => !got.includes(i) && (
         <g key={x} transform={`translate(${x} ${y})`}>
           <Tap label={ripe[i] ? '色づいた実' : '青みの残る実'} onTap={() => {
@@ -348,8 +369,7 @@ const Harvest: FC<JobProps> = ({ variety, say, miss, done }) => {
           }}>
             <circle r="30" fill="transparent" />
             {ripe[i] ? <Image src={appleSprite(variety).src} x={0} y={0} size={54} />
-              : <g transform="scale(.8)"><path d="M0 -16Q1 -26 7 -32" stroke="#5b3a24" strokeWidth="4" fill="none" />
-                <path d={FRUIT} fill="#86b04a" stroke="#dcebb5" strokeWidth="2.5" /><ellipse cx="-9" cy="-7" rx="4" ry="6" fill="#fff" opacity=".4" /></g>}
+              : <g transform="scale(.8)"><GreenApple /></g>}
           </Tap>
         </g>
       ))}

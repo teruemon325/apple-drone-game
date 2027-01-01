@@ -67,3 +67,29 @@ export function festivalRanking(players: PlayerSave[], mode: Difficulty, me: { n
   rows.sort((a, b) => b.score - a.score);
   return rows.map(row => ({ ...row, place: 1 + rows.filter(other => other.score > row.score).length }));
 }
+
+/** What a finished flight means for the player, and the closest thing to aim for next. */
+export type FestivalNews = {
+  fresh: boolean;
+  /** Against the earlier best; undefined on the very first flight. */
+  diff?: number;
+  seasons?: number;
+  goal: { kind: 'season'; season: number; seconds: number } | { kind: 'rival'; name: string; gap: number }
+    | { kind: 'self'; gap: number } | { kind: 'further'; season: number };
+};
+export function festivalNews(run: FestivalBest & { progress: number }, before: FestivalBest | undefined, rivals: RankRow[]): FestivalNews {
+  const fresh = run.score > (before?.score ?? 0);
+  const seconds = Math.max(1, Math.ceil((1 - run.progress / 100) * SEASON_MS / 1000));
+  const ahead = rivals.filter(row => !row.me && row.score >= run.score).sort((a, b) => a.score - b.score)[0];
+  const self = !fresh && before ? before.score - run.score : undefined;
+  const rival = ahead && ahead.score - run.score;
+  return {
+    fresh,
+    diff: before && run.score - before.score,
+    seasons: before && run.season - before.season,
+    goal: seconds <= 8 ? { kind: 'season', season: run.season + 1, seconds }
+      : self !== undefined && (rival === undefined || self <= rival) ? { kind: 'self', gap: self + 1 }
+      : ahead ? { kind: 'rival', name: ahead.name, gap: ahead.score - run.score + 1 }
+      : { kind: 'further', season: run.season + 1 },
+  };
+}

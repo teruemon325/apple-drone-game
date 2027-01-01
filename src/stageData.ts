@@ -16,18 +16,6 @@ export const STAGES_JP: Record<GameStage, string> = {
   URA_FINAL: '大魔王の城',
 };
 
-export const STAGE_DURATION_MS: Record<GameStage, number> = {
-  SPRING: 32000,
-  SUMMER: 34000,
-  AUTUMN: 36000,
-  FINAL: 38000,
-  KING: 1,
-  URA_SPRING: 36000,
-  URA_SUMMER: 38000,
-  URA_AUTUMN: 36000,
-  URA_FINAL: 40000,
-};
-
 export const BOSS_CONFIG: Record<
   GameStage,
   {

@@ -7,7 +7,6 @@ import coin from './assets/seasons/coin.svg';
 import type { Friend, Item } from './seasons';
 import type { GameStage, Point } from './types';
 import type { Hazard } from './balance';
-import { gust } from './seasons';
 
 function sprite(src: string) {
   const img = new Image();
@@ -44,9 +43,8 @@ export function drawFriend(c: CanvasRenderingContext2D, friend: Point & {kind: F
   c.fillText('味方', x, y - 36);
   c.restore();
 }
-export function drawWeather(c: CanvasRenderingContext2D, stage: GameStage, ms: number, lane?: Hazard) {
+export function drawWeather(c: CanvasRenderingContext2D, stage: GameStage, ms: number, wind: number, lane?: Hazard) {
   const rain = stage === 'SUMMER' && lane?.axis === 'x';
-  const wind = gust(stage, ms);
   if (!wind && !rain) return;
   c.save();
   c.strokeStyle = rain ? '#e4f6ffa8' : '#fffde878';

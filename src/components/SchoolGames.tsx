@@ -5,8 +5,9 @@ import { pagesOpen } from '../bugBook';
 import { bugs, clues, shuffle, type Job } from '../school';
 import { soundManager } from '../sound';
 import {
-  BugImage, bugSource, HintButton, Flower, FRUIT, Image, scenePoint, Scene, StartGate, Tap, useLoop, YoungFruit, type JobProps,
+  BugImage, bugSource, Choice, HintButton, Image, scenePoint, Scene, StartGate, Tap, useLoop, type JobProps,
 } from './schoolParts';
+import { APPLE, Basket, basketSlot, BigLeaf, Bough, Canopy, Falling, Flower, Flying, INK, Leaves, PaperBag, Sparkle, Trunk, YoungFruit } from './schoolArt';
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
 
@@ -19,6 +20,7 @@ const Snow: FC<JobProps> = ({ say, miss, done }) => {
   const load = useRef(boughs.map((_, i) => 0.1 + ((i * 3) % 5) * 0.12));
   const rate = useRef(shuffle([0.15, 0.18, 0.21, 0.24, 0.27]));
   const time = useRef(0);
+  const shaken = useRef<{ id: number; i: number }[]>([]);
   const [, draw] = useState(0);
   useLoop(started && !over, ms => {
     time.current += ms;
@@ -36,27 +38,32 @@ const Snow: FC<JobProps> = ({ say, miss, done }) => {
   });
   return (
     <>
-      <Scene sky="#b6cdec" hill="#f8fbff" label="雪のつもる木">
+      <Scene season="winter" label="雪のつもる木">
         {Array.from({ length: 18 }, (_, i) => (
           <circle key={i} cx={(i * 53 + 17) % 320} cy={(i * 41 + time.current * (0.03 + (i % 4) * 0.008)) % 240} r="3" fill="#fff" />
         ))}
-        <path d="M140 236Q152 190 150 128H170Q168 190 182 236Z" fill="#7a4b32" />
+        <Trunk snow d="M130 240Q151 204 149 128Q160 118 171 128Q169 204 192 240Z" />
+        {shaken.current.map(s => <g key={s.id} transform={`translate(${boughs[s.i][0]} ${boughs[s.i][1]})`}><Falling spin={12} dx={6}><path d="M-32 4Q-28 -24 -6 -20Q12 -32 30 -8Q38 8 20 9Q-4 14 -32 4Z" fill="url(#s-snow)" stroke="#8fb0d6" strokeWidth="2" /></Falling></g>)}
         {boughs.map(([x, y], i) => {
           const n = load.current[i];
           const dip = n * 26;
           return (
             <Tap key={x} label={`雪のつもった枝${i + 1}`} onTap={() => {
               if (!started || over) return;
-              if (load.current[i] < 0.25) return say('まだ雪が少ないよ。たくさんつもった枝から落とそう！');
+              if (load.current[i] < 0.25) return say('まだ雪が少ないよ。たくさんつもった枝から落とそう！', 'hint');
               load.current[i] = 0;
+              shaken.current = [...shaken.current.slice(-4), { id: time.current, i }];
               soundManager.playCorrect();
               say('ドサッ！ 枝が軽くなったよ。');
               draw(v => v + 1);
             }}>
               <circle cx={x} cy={y + dip} r="34" fill="transparent" />
-              <path d={`M160 ${150 - (i === 2 ? 20 : 0)}Q${(x + 160) / 2} ${(y + 150) / 2 - 8} ${x} ${y + dip}`}
-                fill="none" stroke={n > 0.72 ? '#b45309' : '#7a4b32'} strokeWidth="10" strokeLinecap="round" />
-              <ellipse cx={x} cy={y + dip - 6 - n * 11} rx={10 + n * 24} ry={4 + n * 17} fill="#fff" stroke={n > 0.72 ? '#ef4444' : '#a9c3de'} strokeWidth={n > 0.72 ? 3 : 1.5} />
+              <Bough d={`M160 ${150 - (i === 2 ? 20 : 0)}Q${(x + 160) / 2} ${(y + 150) / 2 - 8} ${x} ${y + dip}`} w={10} tone={n > 0.72 ? 'strain' : 'old'} />
+              <g transform={`translate(${x} ${y + dip - 4}) scale(${0.3 + n * 0.75} ${0.2 + n * 0.95})`}>
+                <path d="M-36 4Q-40 -8 -26 -12Q-20 -32 -2 -24Q14 -38 24 -16Q40 -14 36 3Q20 11 0 6Q-20 12 -36 4Z" fill="url(#s-snow)"
+                  stroke={n > 0.72 ? '#ef4444' : '#7fa3cc'} strokeWidth={n > 0.72 ? 3.5 : 2.5} vectorEffect="non-scaling-stroke" />
+                <path d="M-22 -8Q-14 -22 -3 -17" stroke="#fff" strokeWidth="4" strokeLinecap="round" fill="none" />
+              </g>
             </Tap>
           );
         })}
@@ -93,7 +100,7 @@ const Bee: FC<JobProps> = ({ say, miss, done }) => {
       soundManager.playCorrect();
       if (found.current.size === targets.length) {
         done('ぜんぶの花に届いたよ！ りんご畑では、ミツバチやマメコバチが受粉を手伝ってくれるんだ。');
-      } else if (!load.current) say('花粉がなくなったよ。黄色い花へ、もらいに戻ろう！');
+      } else if (!load.current) say('花粉がなくなったよ。黄色い花へ、もらいに戻ろう！', 'hint');
     });
   }
   useLoop(!over, ms => {
@@ -116,23 +123,25 @@ const Bee: FC<JobProps> = ({ say, miss, done }) => {
   };
   const c = cloud.current;
   return (
-    <Scene sky="#bce8ff" hill="#9ad47c" label="ハチが飛ぶ春の畑" onPointerDown={move} onPointerMove={move}>
+    <Scene season="spring" label="ハチが飛ぶ春の畑" onPointerDown={move} onPointerMove={move}>
+      <Bough d="M500 130L330 74Q240 20 140 52M500 130L330 138Q240 150 138 134M500 210L330 214Q230 216 112 188" w={6} />
       <rect x="-4" y="26" width="76" height="180" rx="26" fill="#fff7cf" opacity=".75" />
       {sources.map(([x, y]) => (
         <g key={y} transform={`translate(${x} ${y}) scale(1.3)`}>
-          <Tap label="花粉をもらう花" onTap={() => visit(x, y)}><circle r="21" fill="#fde047" opacity=".7" /><Flower on /></Tap>
+          <Tap label="花粉をもらう花" onTap={() => visit(x, y)}><circle r="23" fill="#fde047" opacity=".85" stroke="#c98a06" strokeWidth="1.5" strokeDasharray="4 3" /><Flower on /></Tap>
         </g>
       ))}
       {targets.map(([x, y], i) => (
         <g key={x + '-' + y} transform={`translate(${x} ${y})`}>
           <Tap label={found.current.has(i) ? '受粉した花' : '花粉を届ける花'} disabled={found.current.has(i)} onTap={() => visit(x, y)}>
-            <circle r="25" fill={found.current.has(i) ? '#fff3b0' : '#f9a8d4'} opacity=".55" /><Flower on={found.current.has(i)} />
+            <circle r="26" fill={found.current.has(i) ? '#fff3b0' : '#f472b6'} opacity=".5" /><Flower fruit on={found.current.has(i)} />
           </Tap>
         </g>
       ))}
       <g transform={`translate(${c.x} ${c.y})`} pointerEvents="none">
         <path d="M-12 14l-4 12M0 14l-4 12M12 14l-4 12" stroke="#3b82f6" strokeWidth="3" strokeLinecap="round" />
-        <path d="M-22 12a10 10 0 0 1 2-20a14 14 0 0 1 26-4a12 12 0 0 1 16 12a8 8 0 0 1-2 12Z" fill="#64748b" stroke="#fff" strokeWidth="2" />
+        <path d="M-22 12a10 10 0 0 1 2-20a14 14 0 0 1 26-4a12 12 0 0 1 16 12a8 8 0 0 1-2 12Z" fill="#71839c" stroke="#26344a" strokeWidth="2.5" />
+        <path d="M-17 -4a11 11 0 0 1 19 -6" stroke="#c6d3e3" strokeWidth="3.5" strokeLinecap="round" fill="none" /><path d="M-9 1l6 2M10 1l-6 2M-3 9q3 -3 6 0" stroke="#26344a" strokeWidth="2" strokeLinecap="round" fill="none" />
       </g>
       <g transform={`translate(${bee.x} ${bee.y})`} pointerEvents="none" opacity={c.wet ? 0.5 : 1}>
         <image href={bugSource('bee')} x="-21" y="-21" width="42" height="42" />
@@ -155,9 +164,10 @@ const Race: FC<JobProps> = ({ say, miss, done }) => {
   const [gone, setGone] = useState<number[]>([]);
   const { best, fruit } = rounds[n];
   return (
-    <Scene sky="#a9e4ff" hill="#7cc46c" label={`${n + 1}つめの実のかたまり`}>
-      <path d="M160 -10V58" stroke="#8a5a3c" strokeWidth="12" strokeLinecap="round" />
-      <path d="M160 50Q90 8 40 40Q90 68 160 50M160 50Q230 8 280 40Q230 68 160 50" fill="#4b9f4a" />
+    <Scene season="summer" label={`${n + 1}つめの実のかたまり`}>
+      <Bough d="M160 -400V48" w={12} />
+      <Leaves at={[[150, 52, -76, 1.8], [170, 52, 76, 1.8], [156, 42, -40, 1.2], [164, 42, 40, 1.2]]} />
+      {places.map(([x, y], i) => gone.includes(i) && <g key={`${n}-${i}-off`} transform={`translate(${x} ${y})`}><Falling spin={i % 2 ? 80 : -80}><YoungFruit {...fruit[i]} /></Falling></g>)}
       {places.map(([x, y], i) => !gone.includes(i) && (
         <g key={`${n}-${i}`}>
           <path d={`M160 50Q${(x + 160) / 2} 60 ${x + 5} ${y - 28}`} fill="none" stroke="#6b8b3a" strokeWidth="4" />
@@ -173,10 +183,11 @@ const Race: FC<JobProps> = ({ say, miss, done }) => {
                 setN(n + 1);
                 setGone([]);
                 say(`いい目をしているね！ 次のかたまりだよ。あと${2 - n}つ。`);
-              }, 650);
+              }, 1100);
             }}>
               <circle r="32" fill="transparent" />
-              <YoungFruit {...fruit[i]} />
+              <YoungFruit {...fruit[i]} r={fruit[i].r + (i === best ? gone.length * 0.09 : 0)} />
+              {i === best && gone.length === 4 && <Sparkle />}
             </Tap>
           </g>
         </g>
@@ -186,20 +197,15 @@ const Race: FC<JobProps> = ({ say, miss, done }) => {
   );
 };
 
-const PaperBag = ({ inner = false }: { inner?: boolean }) => (
-  <g>
-    <path d="M-25 -24H25L29 30H-29Z" fill={inner ? '#d9485f' : '#c49a62'} stroke="#fff" strokeWidth="2" />
-    <path d="M-20 -22V28M20 -22V28M0 -6V28" stroke={inner ? '#a92c43' : '#9a7340'} strokeWidth="1.5" opacity=".7" />
-    <path d="M-15 -25H15" stroke="#4d7c2a" strokeWidth="5" strokeLinecap="round" />
-  </g>
-);
 const bagSpots = [[58, 82], [160, 82], [262, 82], [58, 172], [160, 172], [262, 172]];
 const Bag: FC<JobProps> = ({ say, miss, done }) => {
   const hurt = useMemo(() => shuffle([true, true, false, false, false, false]), []);
   const [on, setOn] = useState<number[]>([]);
   return (
-    <Scene sky="#a9e4ff" hill="#7cc46c" label="袋をかける前の実">
-      <path d="M-10 36Q160 14 330 36M-10 126Q160 110 330 126" stroke="#8a5a3c" strokeWidth="9" fill="none" />
+    <Scene season="summer" label="袋をかける前の実">
+      <Bough d="M-170 64L-10 36Q160 14 330 36L490 64M-170 154L-10 126Q160 110 330 126L490 154" w={9} />
+      <path d="M62 34V54M162 28V54M264 32V54M62 124V146M164 120V146M264 122V146" stroke="#7fae3e" strokeWidth="4" />
+      <Leaves at={bagSpots.flatMap(([x, y], i) => [[x - 2, y - 40, i % 2 ? -66 : -50, 0.85], [x + 8, y - 40, i % 2 ? 48 : 68, 0.85]])} />
       {bagSpots.map(([x, y], i) => (
         <g key={i} transform={`translate(${x} ${y})`}>
           <Tap label={on.includes(i) ? '袋をかけた実' : hurt[i] ? '傷のある実' : '元気な実'} disabled={on.includes(i)} onTap={() => {
@@ -244,9 +250,9 @@ const Whack: FC<JobProps> = ({ say, miss, done }) => {
   });
   return (
     <>
-      <Scene sky="#a9e4ff" hill="#6fbf66" label="虫がかくれている葉">
+      <Scene season="summer" label="虫がかくれている葉">
         {leafSpots.map(([x, y], i) => (
-          <path key={i} d={`M${x - 46} ${y + 18}Q${x - 12} ${y - 34} ${x + 46} ${y - 2}Q${x + 12} ${y + 50} ${x - 46} ${y + 18}Z`} fill="#3f9748" stroke="#23692f" strokeWidth="3" />
+          <g key={i} transform={`translate(${x} ${y + 6}) scale(${i % 2 ? -0.5 : 0.5} .58) translate(-100 -55)`}><BigLeaf /></g>
         ))}
         {shown.current.map(s => {
           const [x, y] = leafSpots[s.spot];
@@ -283,7 +289,7 @@ const Clue: FC<JobProps> = ({ bugBook, say, miss, done }) => {
   const [ruledOut, setRuledOut] = useState<string>();
   const round = rounds[n];
   return (
-    <div className="school-choice" style={{ background: 'linear-gradient(#a9e4ff,#6fbf66)' }}>
+    <Choice season="summer">
       <p><small>手がかり {n + 1} / {rounds.length}</small>
         {!solved && !ruledOut && pagesOpen(bugBook, round.art) > 1 && <HintButton onHint={() => {
           const wrong = round.choices.find(bug => bug.art !== round.art)!;
@@ -311,7 +317,7 @@ const Clue: FC<JobProps> = ({ bugBook, say, miss, done }) => {
         say('次の手がかりだよ。だれのしわざかな？');
       }}>{n + 1 < rounds.length ? '次の手がかりへ' : '報告する'}</button>}
       </div>
-    </div>
+    </Choice>
   );
 };
 
@@ -326,7 +332,7 @@ const Unbag: FC<JobProps> = ({ variety, say, miss, done }) => {
       ? [['すぐに内がわも取る', false], ['3〜5日、外になれさせる', true]] as const
       : [['日が高い日中', true], ['ひんやりした早朝', false]] as const;
     return (
-      <div className="school-choice" style={{ background: 'linear-gradient(#ffe2b0,#a9c75f)' }}>
+      <Choice season="autumn">
         <p>{waiting ? '赤い内がわの袋が見えたよ。次はどうする？' : '数日たったよ。内がわの袋は、いつ取るのがいい？'}</p>
         <svg viewBox="-60 -50 120 90" width="130"><PaperBag inner /></svg>
         <div>
@@ -345,12 +351,14 @@ const Unbag: FC<JobProps> = ({ variety, say, miss, done }) => {
             }}>{text}</button>
           ))}
         </div>
-      </div>
+      </Choice>
     );
   }
   return (
-    <Scene sky="#ffe2b0" hill="#a9c75f" label="袋をかけた実">
-      <path d="M-10 36Q160 14 330 36M-10 130Q160 112 330 130" stroke="#8a5a3c" strokeWidth="9" fill="none" />
+    <Scene season="autumn" label="袋をかけた実">
+      <Bough d="M-170 64L-10 36Q160 14 330 36L490 64M-170 158L-10 130Q160 112 330 130L490 158" w={9} />
+      <path d="M92 20V60M228 20V60M92 120V154M228 120V154" stroke={INK} strokeWidth="5" />
+      <Leaves gold at={[[40, 36, -60], [150, 28, 40], [176, 28, 120], [290, 36, 60], [30, 128, 130], [160, 124, 60], [282, 128, 40]]} />
       {[[92, 84], [228, 84], [92, 178], [228, 178]].map(([x, y], i) => (
         <g key={i} transform={`translate(${x} ${y}) scale(1.15)`}>
           <Tap label={off.includes(i) ? '袋を取った実' : layer === 'outer' ? '外がわの袋' : '内がわの袋'} disabled={off.includes(i)} onTap={() => {
@@ -362,8 +370,9 @@ const Unbag: FC<JobProps> = ({ variety, say, miss, done }) => {
             else done(`日光をあびて、「${apples[variety].name}」が赤く色づいていくよ！ 袋を2回に分けて取るのは、実の日焼けをふせぐためなんだ。`);
           }}>
             <circle r="36" fill="transparent" />
-            {layer === 'outer' ? <PaperBag inner={off.includes(i)} />
+            {layer === 'outer' ? <PaperBag key={String(off.includes(i))} inner={off.includes(i)} />
               : off.includes(i) ? <Image src={appleSprite(variety).src} x={0} y={0} size={62} /> : <PaperBag inner />}
+            {off.includes(i) && <Falling key={layer} spin={i % 2 ? 70 : -70}><PaperBag inner={layer === 'inner'} /></Falling>}
           </Tap>
         </g>
       ))}
@@ -377,7 +386,7 @@ const Chart: FC<JobProps> = ({ say, miss, done }) => {
   const rounds = useMemo(() => [[0, 1, 2, 4], [1, 2, 2, 4], [1, 2, 3, 4], [2, 3, 3, 4]].map(r => shuffle(r)), []);
   const [n, setN] = useState(0);
   return (
-    <div className="school-choice" style={{ background: 'linear-gradient(#ffe2b0,#a9c75f)' }}>
+    <Choice season="autumn">
       <p>色の見本　<small>{n + 1} / {rounds.length}</small></p>
       <ol className="school-chart">
         {chartColors.map((color, i) => <li key={color} style={{ background: color }} data-goal={i === 4}>{i + 1}</li>)}
@@ -392,13 +401,14 @@ const Chart: FC<JobProps> = ({ say, miss, done }) => {
             say('ぴったり！ 次は少しむずかしいよ。');
           }}>
             <svg viewBox="-36 -36 72 64" aria-hidden="true">
-              <path d="M0 -16Q1 -26 7 -32" stroke="#5b3a24" strokeWidth="4" fill="none" strokeLinecap="round" />
-              <path d={FRUIT} fill={chartColors[c]} stroke="#fff" strokeWidth="2" /><ellipse cx="-10" cy="-7" rx="4" ry="7" fill="#fff" opacity=".5" />
+              <path d="M0 -16Q1 -26 7 -32" stroke={INK} strokeWidth="4" fill="none" strokeLinecap="round" />
+              <path d={APPLE} fill={chartColors[c]} stroke={INK} strokeWidth="2" /><path d="M21 -10Q24 8 15 16Q10 21 1 18Q20 12 21 -10Z" fill="#5a3a00" opacity=".16" />
+              <ellipse cx="-10" cy="-8" rx="4" ry="7" fill="#fff" opacity=".65" transform="rotate(18 -10 -8)" />
             </svg>
           </button>
         ))}
       </div>
-    </div>
+    </Choice>
   );
 };
 
@@ -449,18 +459,17 @@ const Drop: FC<JobProps> = ({ variety, say, miss, done }) => {
   };
   return (
     <>
-      <Scene sky="#ffdca8" hill="#b6c968" label="実が落ちてくる木" onPointerDown={follow} onPointerMove={follow}>
-        <path d="M146 250V90H174V250Z" fill="#8a5a3c" opacity=".55" />
-        <path d="M-10 84Q-30 -20 60 -14Q160 -50 260 -14Q350 -20 330 84Q290 112 240 92Q160 122 84 92Q30 112 -10 84Z" fill="#4b8b41" />
+      <Scene season="autumn" label="実が落ちてくる木" onPointerDown={follow} onPointerMove={follow}>
+        <g opacity=".75"><Trunk d="M134 246Q150 200 147 86H173Q170 200 190 246Z" /></g>
+        <Canopy top={16} height={68} d="M-10 84Q-30 -20 60 -14Q160 -50 260 -14Q350 -20 330 84Q290 112 240 92Q160 122 84 92Q30 112 -10 84Z" />
         {fruit.current.map(f => (
           <g key={f.id} transform={`translate(${f.x + (f.hang > 0 ? Math.sin(f.hang / 28) * 4 : 0)} ${f.y})`}>
             <image href={appleSprite(variety).src} x="-20" y="-20" width="40" height="40" />
           </g>
         ))}
-        <g transform={`translate(${basket.current} 216)`} pointerEvents="none">
-          <path d="M-36 -10H36L27 20H-27Z" fill="#c98b45" stroke="#7c4a1c" strokeWidth="3" />
-          <path d="M-32 0H32M-29 10H29M-14 -9L-10 19M14 -9L10 19" stroke="#7c4a1c" strokeWidth="2" />
-        </g>
+        <g transform={`translate(${basket.current} 216)`}><Basket>
+          {Array.from({ length: Math.min(6, caught.current) }, (_, k) => <Image key={k} src={appleSprite(variety).src} x={basketSlot(k)[0]} y={basketSlot(k)[1]} size={30} />)}
+        </Basket></g>
         <text x="308" y="26" textAnchor="end" className="school-count">🍎 {caught.current} / {DROPS}</text>
       </Scene>
       {started && settled < DROPS && (
@@ -498,11 +507,15 @@ const Pluck: FC<JobProps> = ({ variety, say, miss, done }) => {
     const dx = p.x - start.x, dy = p.y - start.y;
     if (dy < -18 && -dy > Math.abs(dx)) take(start.i);
     else if (Math.hypot(dx, dy) > 18) miss('ひっぱると、枝や実をいためてしまうよ。上へそっと持ち上げよう！');
-    else say('実をおさえたまま、指を上へすっと動かしてみよう！');
+    else say('実をおさえたまま、指を上へすっと動かしてみよう！', 'hint');
   }
   return (
-    <Scene sky="#ffdca8" hill="#b6c968" label="もぎとりを待つ実">
-      <path d="M-10 24Q160 0 330 24M-10 118Q160 98 330 118" stroke="#8a5a3c" strokeWidth="9" fill="none" />
+    <Scene season="autumn" label="もぎとりを待つ実">
+      <Bough d="M-170 52L-10 24Q160 0 330 24L490 52M-170 146L-10 118Q160 98 330 118L490 146" w={9} />
+      <Leaves at={[[26, 20, 150], [110, 14, 30], [208, 14, 150], [300, 20, 40], [22, 114, 30], [112, 108, 160], [206, 108, 30], [300, 114, 150]]} />
+      <g transform="translate(160 226)"><Basket>
+        {got.map((i, k) => { const [bx, by] = basketSlot(k); return <Flying key={i} fx={spots[i][0] - 160 - bx} fy={spots[i][1] - 246 - by}><Image src={appleSprite(variety).src} x={bx} y={by} size={34} /></Flying>; })}
+      </Basket></g>
       {spots.map(([x, y], i) => !got.includes(i) && (
         <g key={i} transform={`translate(${x + (drag?.i === i ? drag.dx * 0.5 : 0)} ${y + (drag?.i === i ? drag.dy * 0.5 : 0)})`}
           role="button" tabIndex={0} aria-label="実を上へ持ち上げる" className="school-tap"
@@ -519,7 +532,7 @@ const Pluck: FC<JobProps> = ({ variety, say, miss, done }) => {
           }}
           onPointerUp={release} onPointerCancel={() => { held.current = null; setDrag(null); }}>
           <circle r="36" fill="transparent" />
-          <path d="M0 -18Q2 -34 0 -46" stroke="#5b3a24" strokeWidth="4" fill="none" />
+          <path d="M0 -18Q2 -34 0 -46" stroke={INK} strokeWidth="4" fill="none" />
           <Image src={appleSprite(variety).src} x={0} y={0} size={60} />
         </g>
       ))}
@@ -529,18 +542,31 @@ const Pluck: FC<JobProps> = ({ variety, say, miss, done }) => {
 };
 
 const crates = [['big', '大きい箱'], ['small', '小さい箱'], ['juice', 'ジュース']] as const;
+const Crate = ({ kind }: { kind: (typeof crates)[number][0] }) => (
+  <svg viewBox="0 0 64 34" aria-hidden="true">
+    {kind === 'juice' ? <>
+      <path d="M25 5H39V10Q45 13 45 19V30Q45 33 42 33H22Q19 33 19 30V19Q19 13 25 10Z" fill="#ffd257" stroke={INK} strokeWidth="2.2" /><path d="M24 2H40V7H24Z" fill="#e5484d" stroke={INK} strokeWidth="2" />
+      <circle cx="32" cy="22" r="6.5" fill="#fff" /><circle cx="32" cy="22.5" r="4.5" fill="#e5484d" />
+    </> : <>
+      {(kind === 'big' ? [18, 32, 46] : [16, 24, 32, 40, 48]).map(cx => <circle key={cx} cx={cx} cy={kind === 'big' ? 11 : 13} r={kind === 'big' ? 8 : 5} fill="#ef3f3f" stroke={INK} strokeWidth="1.8" />)}
+      <path d="M7 15H57L54 32H10Z" fill="url(#s-basket)" stroke={INK} strokeWidth="2.2" strokeLinejoin="round" /><path d="M9 23H55" stroke="#8d5520" strokeWidth="2" />
+    </>}
+  </svg>
+);
 const Sort: FC<JobProps> = ({ variety, say, miss, done }) => {
   const line = useMemo(() => shuffle([...'bbbsssjjj'].concat(pick(['b', 's', 'j']))).map(k => ({
     kind: k === 'b' ? 'big' : k === 's' ? 'small' : 'juice', big: k === 'b' || (k === 'j' && Math.random() < 0.5),
   })), []);
   const [started, setStarted] = useState(false);
   const [n, setN] = useState(0);
+  const [boxed, setBoxed] = useState<{ n: number; x: number; to: number; size: number }>();
   const x = useRef(-30);
   const [, draw] = useState(0);
   const over = n >= line.length;
   const advance = (right: boolean, text: string) => {
     if (right) {
       soundManager.playCorrect();
+      setBoxed({ n, x: x.current, to: 55 + crates.findIndex(c => c[0] === apple.kind) * 105, size });
       say(text);
     } else miss(text);
     x.current = -30;
@@ -556,9 +582,12 @@ const Sort: FC<JobProps> = ({ variety, say, miss, done }) => {
   const size = apple.big ? 78 : 46;
   return (
     <>
-      <Scene sky="#e7dfd0" hill="#c8b393" label="りんごが流れる台">
-        <rect x="-400" y="112" width="1120" height="26" fill="#475569" />
-        {Array.from({ length: 26 }, (_, i) => <circle key={i} cx={-380 + i * 42} cy="125" r="8" fill="#94a3b8" />)}
+      <Scene season="indoor" label="りんごが流れる台">
+        <path d="M-380 138V190M-60 138V190M40 138V190M280 138V190M380 138V190M700 138V190" stroke="#3f4d63" strokeWidth="10" />
+        <rect x="-500" y="110" width="1320" height="32" rx="4" fill="#5b6c86" stroke="#232f42" strokeWidth="3" />
+        <rect x="-500" y="110" width="1320" height="8" fill="#2f9e74" stroke="#232f42" strokeWidth="2" />
+        {Array.from({ length: 28 }, (_, i) => <g key={i} transform={`translate(${-400 + i * 42} 130) rotate(${x.current * 6})`}><circle r="8" fill="#cbd5e1" stroke="#232f42" strokeWidth="2" /><path d="M-5 0H5" stroke="#64748b" strokeWidth="2.5" /></g>)}
+        {boxed && <g key={boxed.n} transform={`translate(${boxed.to} 210)`}><Flying fx={boxed.x - boxed.to} fy={-120}><g className="school-fade"><Image src={appleSprite(variety).src} x={0} y={0} size={boxed.size} /></g></Flying></g>}
         {!over && <g transform={`translate(${started ? x.current : 160} ${112 - size * 0.42})`}>
           <Image src={appleSprite(variety).src} x={0} y={0} size={size} />
           {apple.kind === 'juice' && <path d="M-9 -2L5 -9M-6 6L9 -1M-2 13L8 9" stroke="#3f2413" strokeWidth="4" strokeLinecap="round" />}
@@ -569,7 +598,7 @@ const Sort: FC<JobProps> = ({ variety, say, miss, done }) => {
         {crates.map(([kind, name], i) => (
           <button type="button" key={kind} disabled={!started || over} onClick={() => advance(apple.kind === kind,
             apple.kind === kind ? '正解！ その調子！' : apple.kind === 'juice' ? '傷があったよ。傷のある実はジュースへ！' : `傷のない${apple.kind === 'big' ? '大きな' : '小さな'}実だったよ。`)}>
-            <span>{['📦', '🎁', '🧃'][i]}</span>{name}
+            <Crate kind={kind} />{name}
           </button>
         ))}
       </div>

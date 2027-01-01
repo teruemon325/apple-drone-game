@@ -5,18 +5,17 @@ import type { BugBook, BugId } from '../bugBook';
 import type { Bug } from '../school';
 import { art } from '../seasonArt';
 import type { AppleVariety } from '../types';
+import { Backdrop, skyOf, type Season } from './schoolArt';
 
 export type JobProps = {
   variety: AppleVariety;
   /** What the player has met in flight; known insects give a hint. */
   bugBook: BugBook;
-  say: (text: string) => void;
+  /** Terubo is pleased, unless it is only a friendly nudge. */
+  say: (text: string, mood?: 'happy' | 'hint') => void;
   miss: (text: string) => void;
   done: (text: string) => void;
 };
-export const FRUIT = 'M0 -20C-25 -32 -34 -4 -19 16Q-12 24 0 20Q12 24 19 16C34 -4 25 -32 0 -20Z';
-export const LEAF = 'M0 0Q-20 -14 0 -44Q20 -14 0 0Z';
-
 export const Tap: FC<{ label: string; onTap: () => void; children: ReactNode; disabled?: boolean }> = ({
   label, onTap, children, disabled = false,
 }) => {
@@ -36,37 +35,27 @@ export const Tap: FC<{ label: string; onTap: () => void; children: ReactNode; di
   );
 };
 
-export function Scene({ sky, hill, label, children, ...events }: {
-  sky: string; hill: string; label: string; children: ReactNode;
+export function Scene({ season, sun, label, children, ...events }: {
+  season: Season; sun?: boolean; label: string; children: ReactNode;
   onPointerDown?: (e: PointerEvent<SVGSVGElement>) => void;
   onPointerMove?: (e: PointerEvent<SVGSVGElement>) => void;
 }) {
   return (
-    <svg viewBox="0 0 320 250" className="school-scene" role="group" aria-label={label}
-      style={{ background: `linear-gradient(${sky}, ${hill} 88%)` }} {...events}>
-      <path d="M-400 206Q-100 172 60 200T330 190T720 200V700H-400Z" fill={hill} />
+    <svg viewBox="0 0 320 250" className="school-scene" role="group" aria-label={label} style={{ background: skyOf(season) }} {...events}>
+      <Backdrop season={season} sun={sun} />
       {children}
     </svg>
   );
 }
-export const Image = ({ src, x, y, size }: { src: string; x: number; y: number; size: number }) => (
-  <image href={src} x={x - size / 2} y={y - size / 2} width={size} height={size} />
-);
-
-export const Flower = ({ on }: { on: boolean }) => (
+/** A question with buttons, in front of the same orchard. */
+export const Choice = ({ season, children }: { season: Season; children: ReactNode }) => (
   <>
-    {[0, 72, 144, 216, 288].map(a => <ellipse key={a} transform={`rotate(${a})`} cy="-12" rx="8" ry="11"
-      fill={on ? '#fff' : '#ffe3ef'} stroke="#f3a6c4" />)}
-    <circle r="6" fill={on ? '#ffb703' : '#d9e8a0'} />
+    <svg viewBox="0 0 320 250" className="school-scene" aria-hidden="true" style={{ background: skyOf(season) }}><Backdrop season={season} /></svg>
+    <div className="school-choice">{children}</div>
   </>
 );
-export const YoungFruit = ({ r = 1, hurt = false }: { r?: number; hurt?: boolean }) => (
-  <g transform={`scale(${r})`}>
-    <path d="M0 -16Q1 -28 7 -36" stroke="#6b8b3a" strokeWidth="4" fill="none" strokeLinecap="round" />
-    <path d={FRUIT} fill="#9ccc55" stroke="#4d7c2a" strokeWidth="2" />
-    <ellipse cx="-9" cy="-7" rx="4" ry="7" fill="#fff" opacity=".55" />
-    {hurt && <path d="M3 0L13 -6M4 6L16 2M1 11L9 11" stroke="#70451f" strokeWidth="3.5" strokeLinecap="round" />}
-  </g>
+export const Image: FC<{ src: string; x: number; y: number; size: number }> = ({ src, x, y, size }) => (
+  <image href={src} x={x - size / 2} y={y - size / 2} width={size} height={size} />
 );
 
 export function BugImage({ bug }: { bug: Pick<Bug, 'art'> & { name?: string } }) {

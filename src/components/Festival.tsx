@@ -1,10 +1,12 @@
-import type { FC } from 'react';
+import { useEffect, useMemo, useState, type FC } from 'react';
 import { RotateCcw, ShoppingBag } from 'lucide-react';
 import { appleSprite, varieties } from '../apples';
 import { modes, type Difficulty } from '../balance';
-import { festivalRanking, seasonName, type FestivalRecord } from '../festival';
+import terubo from '../assets/characters/terubo.webp';
+import { festivalNews, festivalRanking, seasonName, type FestivalBest, type FestivalNews, type FestivalRecord } from '../festival';
 import { listPlayers, type PlayerSave } from '../players';
 import { Coin } from './Coin';
+import { Confetti } from './TitleMenu';
 
 export type FestivalStanding = { playerName: string | null; difficulty: Difficulty; record: FestivalRecord };
 
@@ -13,16 +15,38 @@ function playersHere(): PlayerSave[] {
   catch { return []; }
 }
 
-export function FestivalRanking({ playerName, difficulty, record }: FestivalStanding) {
-  const rows = festivalRanking(playersHere(), difficulty, { name: playerName, record });
+const metals = [['#fff3a8', '#f5b301', '#a86400'], ['#ffffff', '#b9c6d6', '#5d6f86'], ['#ffd9b0', '#d1803f', '#7f4315']];
+const Trophy: FC<{ place: number; size?: number }> = ({ place, size = 30 }) => {
+  const [light, main, dark] = metals[place - 1];
+  const id = 'metal' + place;
   return (
-    <section className="rounded-2xl border border-amber-200 bg-white p-2 text-left text-xs text-slate-800">
-      <h3 className="text-center text-sm text-orange-800">みんなの記録（{modes[difficulty].name}）</h3>
+    <svg viewBox="0 0 40 40" width={size} height={size} className="shrink-0" role="img" aria-label={['金', '銀', '銅'][place - 1] + 'のトロフィー'}>
+      <defs><linearGradient id={id} x1="0" x2="1"><stop stopColor={main} /><stop offset=".35" stopColor={light} /><stop offset="1" stopColor={main} /></linearGradient></defs>
+      <path d="M11 7H4Q4 18 13 19M29 7H36Q36 18 27 19" fill="none" stroke={dark} strokeWidth="5" /><path d="M11 7H4Q4 18 13 19M29 7H36Q36 18 27 19" fill="none" stroke={main} strokeWidth="2" />
+      <path d="M10 3H30V14Q29 24 20 25Q11 24 10 14ZM17 24H23V31H17ZM11 31H29V37H11Z" fill={`url(#${id})`} stroke={dark} strokeWidth="2" strokeLinejoin="round" />
+      <text x="20" y="17.5" textAnchor="middle" fontSize="12" fontWeight="800" fill={dark}>{place}</text>
+    </svg>
+  );
+};
+
+export function FestivalRanking({ playerName, difficulty, record, fixed = false }: FestivalStanding & { fixed?: boolean }) {
+  const [mode, setMode] = useState(difficulty);
+  // The difficulty can also be changed outside, above this list.
+  useEffect(() => setMode(difficulty), [difficulty]);
+  const rows = useMemo(() => festivalRanking(playersHere(), mode, { name: playerName, record }), [mode, playerName, record]);
+  return (
+    <section className="festival-ranking">
+      <h3>みんなの記録{fixed && `（${modes[difficulty].name}）`}<small>この端末のユーザー</small></h3>
+      {!fixed && <div role="group" aria-label="ランキングの難易度">
+        {(Object.keys(modes) as Difficulty[]).map(id => (
+          <button type="button" key={id} aria-pressed={id === mode} onClick={() => setMode(id)}>{modes[id].name}</button>
+        ))}
+      </div>}
       {rows.length ? (
-        <ol className="mt-1 space-y-1">
+        <ol>
           {rows.map(row => (
-            <li key={row.name} className={'flex items-center gap-2 rounded-lg px-2 py-1 ' + (row.me ? 'bg-amber-100' : 'bg-slate-50')}>
-              <span className="w-7 shrink-0 text-center">{['🥇', '🥈', '🥉'][row.place - 1] ?? row.place + '位'}</span>
+            <li key={row.name + row.me} data-me={row.me} data-place={row.place}>
+              {row.place <= 3 ? <Trophy place={row.place} /> : <span className="festival-place">{row.place}位</span>}
               <span className="min-w-0 flex-1"><bdi className="block truncate">{row.name}{row.me && '（あなた）'}</bdi>
                 <small className="block text-stone-600">{seasonName(row.season)}まで</small></span>
               <span className="shrink-0 tabular-nums">{row.score.toLocaleString()}点</span>
@@ -47,32 +71,49 @@ export const FestivalRules = () => (
   </div>
 );
 
+function encourage({ goal }: FestivalNews) {
+  switch (goal.kind) {
+    case 'season': return `あと${goal.seconds}秒で「${seasonName(goal.season)}」だったよ！ 次はとどきそう！`;
+    case 'self': return `自己ベストまで あと${goal.gap.toLocaleString()}点！ りんごを続けて取ってみよう。`;
+    case 'rival': return `${goal.name}さんまで あと${goal.gap.toLocaleString()}点！ 追いつけるかな？`;
+    case 'further': return `次は「${seasonName(goal.season)}」をめざそう！`;
+  }
+}
 type ResultProps = {
-  score: number; season: number; before: number; standing: FestivalStanding; coins: number;
+  score: number; season: number; progress: number; before?: FestivalBest; standing: FestivalStanding; coins: number;
   onRetry: () => void; onShop: () => void; onHome: () => void;
 };
-export const FestivalResult: FC<ResultProps> = ({ score, season, before, standing, coins, onRetry, onShop, onHome }) => {
-  const fresh = score > before;
+export const FestivalResult: FC<ResultProps> = ({ score, season, progress, before, standing, coins, onRetry, onShop, onHome }) => {
+  // Decided once: the saved ranking already holds this flight a moment later.
+  const [news] = useState(() => festivalNews({ score, season, progress }, before,
+    festivalRanking(playersHere(), standing.difficulty, { name: standing.playerName, record: standing.record })));
+  const { fresh, diff, seasons } = news;
   return (
-    <div className="results-screen absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-amber-400/95 to-rose-600/95 p-3 text-center font-bold">
-      <div className="w-full max-w-xs space-y-2">
-        <h2 className="text-2xl font-extrabold text-white drop-shadow-md">{fresh ? '🎉 新記録！' : 'おつかれさま！'}</h2>
-        <div className="rounded-2xl bg-white p-2 text-slate-800">
-          <p className="text-xs">「{seasonName(season)}」まで飛んだよ！</p>
-          <p className="text-3xl font-extrabold leading-tight text-rose-600 tabular-nums">{score.toLocaleString()}<small className="text-sm">点</small></p>
-          {before > 0 && <p className="text-[11px] text-stone-600">{fresh ? `これまでのベスト ${before.toLocaleString()}点` : `ベストまで あと${(before - score).toLocaleString()}点`}</p>}
+    <div className="festival-result absolute inset-0" data-fresh={fresh}>
+      {fresh && <><div className="festival-rays" aria-hidden="true" /><Confetti /></>}
+      <div className="festival-body">
+        <div className="festival-hero">
+          <h2>{fresh ? (before ? '新記録！' : 'はじめての記録！') : 'おつかれさま！'}</h2>
+          <div className="festival-terubo">
+            <img src={terubo} alt={fresh ? 'よろこぶテルボ' : 'テルボ'} />
+            <p>{fresh && <b>{before ? 'やったね！ すごいよ！ ' : 'すてきなデビューだね！ '}</b>}{encourage(news)}</p>
+          </div>
+          <div className="festival-score">
+            <p>「<b>{seasonName(season)}</b>」まで飛んだよ！{!!seasons && seasons > 0 && <em>前より{seasons}つ先の季節！</em>}</p>
+            <p className="festival-points">{score.toLocaleString()}<small>点</small></p>
+            {before && <p className="festival-diff" data-up={fresh}>
+              <span>前のベスト {before.score.toLocaleString()}点</span>
+              <b>{diff! > 0 ? '＋' + diff!.toLocaleString() : diff === 0 ? '同じ点！' : '−' + (-diff!).toLocaleString()}</b>
+            </p>}
+          </div>
         </div>
         <FestivalRanking {...standing} />
-        <button type="button" onClick={onRetry} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-white text-base text-rose-600 shadow-md">
-          <RotateCcw className="size-5" /> もう一度おまつりへ！
-        </button>
-        <div className="grid grid-cols-2 gap-2 text-xs">
-          <button type="button" onClick={onShop} className="flex min-h-11 items-center justify-center gap-1 rounded-full bg-amber-300 text-slate-950 shadow-md">
-            <ShoppingBag className="size-4" /> ショップ <Coin />{coins}
-          </button>
-          <button type="button" onClick={onHome} className="min-h-11 rounded-full border border-white text-white">ホームに戻る</button>
-        </div>
       </div>
+      <footer>
+        <button type="button" className="festival-retry" onClick={onRetry}><RotateCcw className="size-5" />もう一度おまつりへ！</button>
+        <button type="button" className="festival-shop" onClick={onShop}><ShoppingBag className="size-4" />ショップ<Coin />{coins}</button>
+        <button type="button" className="festival-home" onClick={onHome}>ホームに戻る</button>
+      </footer>
     </div>
   );
 };

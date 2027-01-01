@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  FESTIVAL_KEY, festivalRanking, guests, keepBest, seasonLine, seasonName, seasonPower, seasonStage, validFestival,
+  FESTIVAL_KEY, festivalNews, festivalRanking, guests, keepBest, seasonLine, seasonName, seasonPower, seasonStage, validFestival,
 } from '../src/festival';
 import { listPlayers, saveName } from '../src/players';
 import { STRIP_LIMIT } from '../src/story';
@@ -44,4 +44,18 @@ test('the ranking covers the people on this device and survives damaged saves', 
   const guest = festivalRanking(listPlayers(db), 'normal', { name: null, record: { normal: { score: 800, season: 3 } } });
   assert.deepEqual(guest.map(r => [r.name, r.place]), [['はな', 1], ['ゲスト', 2], ['そら', 3]]);
   assert.deepEqual(festivalRanking([], 'hard', { name: null, record: {} }), []);
+});
+
+test('the result names the difference and the closest goal', () => {
+  const rival = { name: 'はな', score: 1500, season: 4, place: 1, me: false };
+  const mine = { ...rival, name: 'そら', score: 9000, me: true };
+  const run = { score: 1000, season: 3, progress: 20 };
+  const first = festivalNews(run, undefined, []);
+  assert.deepEqual([first.fresh, first.diff, first.goal], [true, undefined, { kind: 'further', season: 4 }]);
+  const better = festivalNews(run, { score: 700, season: 1 }, [mine, rival]);
+  assert.deepEqual([better.fresh, better.diff, better.seasons, better.goal], [true, 300, 2, { kind: 'rival', name: 'はな', gap: 501 }]);
+  const worse = festivalNews(run, { score: 1200, season: 4 }, [mine, rival]);
+  assert.deepEqual([worse.fresh, worse.diff, worse.seasons, worse.goal], [false, -200, -1, { kind: 'self', gap: 201 }]);
+  assert.deepEqual(festivalNews({ ...run, progress: 80 }, undefined, [rival]).goal, { kind: 'season', season: 4, seconds: 5 });
+  assert.equal(festivalNews({ ...run, score: 0 }, undefined, []).fresh, false);
 });

@@ -1,5 +1,5 @@
 import { Coin } from './Coin';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BugBook } from '../bugBook';
 import type { Grade, SchoolRecord } from '../school';
 import type { AppleVariety } from '../types';
@@ -47,6 +47,8 @@ export function FarmEntry({
 }
 
 type Props = DecorProps & {
+  start: 'farm' | 'school';
+  seeSchool: () => void;
   name: string;
   rename: (value: string) => void;
   level: number;
@@ -143,6 +145,8 @@ function NameEditor({ name, rename, cancel }: Pick<Props, 'name' | 'rename'> & {
 }
 
 export function MyFarm({
+  start,
+  seeSchool,
   name,
   rename,
   level,
@@ -162,7 +166,8 @@ export function MyFarm({
   buyDecor,
 }: Props) {
   const [editing, setEditing] = useState(false);
-  const [page, setPage] = useState<'farm' | 'school' | 'titles' | 'decor'>('farm');
+  const [page, setPage] = useState<'farm' | 'school' | 'titles' | 'decor'>(start);
+  useEffect(() => { if (page === 'school') seeSchool(); }, [page]);
   const showTitles = page === 'titles';
   const [lesson, setLesson] = useState<AppleVariety | null>(null);
   const [confirm, setConfirm] = useState(false);
@@ -190,7 +195,7 @@ export function MyFarm({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="自分の農園"
+      aria-label={page === 'school' ? 'りんご教室' : '自分の農園'}
       className="absolute inset-0 z-40 flex flex-col bg-[#fff9e9] font-bold text-stone-800"
     >
       {lesson ? (

@@ -11,6 +11,7 @@ import type { BugBook } from '../bugBook';
 import type { AppleVariety } from '../types';
 import { Coin } from './Coin';
 import { opening, views } from './SchoolJobs';
+import { ArtDefs } from './schoolArt';
 
 const Stars = ({ n }: { n: number }) => (
   <span className="text-amber-500" aria-label={`星${n}つ`}>{'★'.repeat(n)}{'☆'.repeat(3 - n)}</span>
@@ -23,9 +24,12 @@ export function SchoolShelf({ record, start }: { record: SchoolRecord; start: (i
         <img src={terubo} alt="テルボ" className="size-14 shrink-0" />
         <p className="text-xs leading-relaxed">
           <b className="block text-sm text-emerald-900">テルボのりんごづくり教室</b>
-          りんご農家の1年を体験しよう！ 品種ごとに仕事がちがって、2回目からは組み合わせも変わるよ。
+          枝切りから収穫まで、本物の農家さんの1年を体験！ 品種で仕事が変わるよ。
         </p>
       </div>
+      <ol className="school-year" aria-label="体験できる1年">
+        {[['冬', '枝切り・雪おろし'], ['春', '花粉つけ'], ['夏', '実えらび・見回り'], ['秋', '色づけ・収穫']].map(([name, work]) => <li key={name}><b>{name}</b>{work}</li>)}
+      </ol>
       <h3 className="text-center text-sm text-amber-900">品評会の棚 ・ 育てる品種をえらぼう</h3>
       {schoolOrder.map((id, i) => {
         const best = record[id];
@@ -67,7 +71,8 @@ export function AppleLesson({ variety, grown, bugBook, close, finish }: {
   // Timed jobs report from an animation frame, so the count is not state.
   const misses = useRef(0);
   const [stars, setStars] = useState<number[]>([]);
-  const [message, setMessage] = useState(() => opening(route[0], variety));
+  const [talk, setTalk] = useState<{ text: string; mood?: 'happy' | 'hint'; n: number }>(() => ({ text: opening(route[0], variety), n: 0 }));
+  const speak = (text: string, mood?: 'happy' | 'hint') => setTalk(prev => ({ text, mood, n: prev.n + 1 }));
   const [result, setResult] = useState<{ grade: Grade; coins: number }>();
   const root = useRef<HTMLElement>(null);
   const job = jobInfo(route[step]);
@@ -95,7 +100,7 @@ export function AppleLesson({ variety, grown, bugBook, close, finish }: {
     if (step + 1 < route.length) {
       setStep(step + 1);
       misses.current = 0;
-      setMessage(opening(route[step + 1], variety));
+      speak(opening(route[step + 1], variety));
       return;
     }
     const final = grade(stars);
@@ -105,6 +110,7 @@ export function AppleLesson({ variety, grown, bugBook, close, finish }: {
   const advice = result && weakest(route, stars);
   return (
     <section ref={root} tabIndex={-1} className="school h-full flex flex-col outline-none" aria-label="りんごづくり教室">
+      <ArtDefs />
       <header className="shrink-0 flex items-center gap-2 bg-emerald-800 pl-3 text-white">
         <img src={appleSprite(variety).src} alt="" className="size-7" />
         <h3 className="min-w-0 flex-1 text-sm font-extrabold leading-tight">
@@ -140,20 +146,23 @@ export function AppleLesson({ variety, grown, bugBook, close, finish }: {
       ) : (
         <div className="school-body">
           <div className="school-work" inert={!!complete}>
-            <Work key={route[step]} variety={variety} bugBook={bugBook} say={setMessage}
-              miss={text => { misses.current++; setMessage(text); soundManager.playWrong(); }}
+            <Work key={route[step]} variety={variety} bugBook={bugBook} say={(text: string, mood: 'happy' | 'hint' = 'happy') => speak(text, mood)}
+              miss={text => { misses.current++; speak(text, 'hint'); soundManager.playWrong(); }}
               done={text => {
                 setStars(prev => [...prev, starsForMisses(misses.current)]);
-                setMessage(text);
+                speak(text, 'happy');
                 // Let the chime of the last right answer ring first.
                 window.setTimeout(() => soundManager.playBugMilestone(), 450);
               }} />
           </div>
-          <div className="school-talk">
-            <img src={terubo} alt="テルボ" />
+          <div className="school-talk" data-mood={complete ? 'done' : talk.mood}>
+            <span className="school-terubo" key={complete ? 'done' : talk.n}>
+              <img src={terubo} alt={complete ? 'よろこぶテルボ' : 'テルボ'} />
+              {complete || talk.mood ? <i aria-hidden="true">{complete ? '🎉' : talk.mood === 'hint' ? '💡' : '✨'}</i> : null}
+            </span>
             <div className="min-w-0 flex-1">
               {complete && <p className="text-sm"><Stars n={complete} /> できた！</p>}
-              <p role="status">{message}</p>
+              <p role="status">{talk.mood === 'hint' && !complete && <b>ヒント</b>}{talk.text}</p>
               {complete && <button type="button" className="farm-action mt-1" onClick={next}>
                 {step + 1 < route.length ? `次の仕事へ（${jobInfo(route[step + 1]).season}）` : '品評会へ！'}
               </button>}

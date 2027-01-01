@@ -53,10 +53,10 @@ export function gust(stage: GameStage, ms: number) {
   return direction * (stage === 'FINAL' ? 1.15 : 0.85) * Math.sin(Math.PI * (phase - 4500) / 3500);
 }
 
-export function friendAt(stage: GameStage, ms: number) {
+export function friendAt(stage: GameStage, ms: number, beeAt = 5500, ladybugAt = 18500) {
   if (stage !== 'SPRING' && stage !== 'SUMMER') return;
-  const bee = stage === 'SPRING' && ms < 15000;
-  const age = ms - (bee ? 5500 : 18500);
+  const bee = stage === 'SPRING' && ms < ladybugAt;
+  const age = ms - (bee ? beeAt : ladybugAt);
   if (age < 0 || age >= 6500) return;
   const kind: Friend = bee ? 'bee' : 'ladybug';
   return {kind, x: (bee ? 225 : 390) + Math.sin(age / 600) * 62, y: age * 0.14 - 55};

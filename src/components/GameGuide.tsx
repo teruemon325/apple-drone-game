@@ -34,13 +34,13 @@ interface GameGuideProps {
   badges: Badge[];
   harvest: Harvest;
   bugBook: BugBook;
-  initialTab: 'HOWTO' | 'BADGES';
+  initialTab: GuideTab;
   totalScore: number;
   highScore: number;
   onClose: () => void;
 }
 
-type GuideTab = 'HOWTO' | 'SCORE' | 'RANK' | 'BADGES' | 'APPLES';
+export type GuideTab = 'HOWTO' | 'SCORE' | 'RANK' | 'BADGES' | 'APPLES';
 
 export const GameGuide: React.FC<GameGuideProps> = ({
   badges,
@@ -119,7 +119,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
               </section>
               <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1.5 text-slate-800 font-bold">
                 <h3 className="text-amber-900">新しい遊び方</h3>
-                <p>ホーム下の「ステージ選択・設定」で難易度と操作感度を変えられるよ。ボスラッシュはボスだけの8連戦、収穫まつりは季節がめぐるエンドレス！</p>
+                <p>難易度はホームの「ステージ選択」、操作感度と音は「設定」で変えられるよ。ボスラッシュはボスだけの8連戦、収穫まつりは季節がめぐるエンドレス！ りんご教室では、農家さんの1年を体験できるよ。</p>
                 <p>赤い帯は大技の予告。カウントが0になる前に帯から出よう。ボスへの集中攻撃は少しずつ効きにくくなるよ。よけている間に元に戻るよ。</p>
                 {difficulty === 'hard' && (
                   <div className="rounded-lg bg-rose-50 p-2 text-rose-950 space-y-1">
