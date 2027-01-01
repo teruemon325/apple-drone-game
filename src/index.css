@@ -646,7 +646,7 @@ canvas {
 .flight-controls:has(.farm-entry) > div:last-child button:not(.sound-control){display:none}
 .farm-layout {display:grid;gap:10px;padding:12px;align-items:center}
 .farm-tab,.farm-title,.farm-action {cursor:pointer; touch-action:manipulation}
-.farm-tab {flex:1;display:flex;justify-content:center;align-items:center;gap:4px;min-height:44px;border-radius:12px;font-size:12px;color:#14544c;background:#ecfdf5}
+.farm-tab {flex:1 1 auto;padding-inline:4px;white-space:nowrap;display:flex;justify-content:center;align-items:center;gap:4px;min-height:44px;border-radius:12px;font-size:12px;color:#14544c;background:#ecfdf5}
 .farm-tab[aria-pressed=true]{color:white;background:#047857}
 .farm-title {display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:14px;border:2px solid #fde8a7;background:white}
 .farm-title[aria-pressed=true]{border-color:#059669;background:#ecfdf5}
@@ -967,4 +967,53 @@ canvas {
   .farm-shop > .overflow-y-auto > .justify-between {padding:6px}
   .farm-shop > .overflow-y-auto .min-w-0 > .flex:has(> span) {flex-wrap:wrap; row-gap:1px}
   .farm-shop > .overflow-y-auto > .justify-between > div > .w-10 {display:none}
+}
+
+/* Apple growing lessons and short in-flight conversations. */
+.school {container-type:size}
+.school-body {min-height:0; flex:1; display:flex; flex-direction:column}
+.school-work {position:relative; min-height:0; flex:1}
+.school-scene {position:absolute; inset:0; width:100%; height:100%; touch-action:none; user-select:none}
+.school-tap {cursor:pointer; outline:none}
+.school-tap:focus-visible {filter:drop-shadow(0 0 4px #2563eb) drop-shadow(0 0 3px #2563eb)}
+.school-hit {fill:none; stroke:transparent; stroke-width:22; stroke-linecap:round; pointer-events:stroke}
+.school-ripen {transition:opacity .6s, transform .6s}
+.school-count {font-size:17px; font-weight:800; fill:#14532d}
+.school-talk {
+  display:flex; align-items:center; gap:8px; min-height:92px; max-height:56%; overflow-y:auto; flex-shrink:0;
+  padding:8px 10px; background:white; border-top:2px solid #fde68a; font-size:13px; line-height:1.55;
+}
+.school-talk > img {width:48px; flex-shrink:0; align-self:flex-start}
+.school-choice {
+  position:absolute; inset:0; overflow-y:auto; display:flex; flex-direction:column; align-items:center; justify-content:safe center;
+  gap:10px; padding:10px; text-align:center; font-size:14px;
+}
+.school-choice p, .school-choice b {background:#ffffffd9; border-radius:12px; padding:4px 12px}
+.school-choice > div:not(.school-leaf) {display:flex; gap:10px; width:100%; max-width:360px}
+.school-choice button {
+  flex:1; min-height:52px; padding:8px 6px; border-radius:18px; border:3px solid #f59e0b; background:white;
+  font-size:14px; cursor:pointer; touch-action:manipulation;
+}
+.school-choice button img {width:56px; display:block; margin:auto}
+.school-choice button small {display:block; color:#57534e}
+.school-choice .school-next {background:#ea580c; border-color:#fff; color:white}
+.school-leaf {position:relative; display:grid; place-items:center; width:min(200px, 56cqh); min-height:60px}
+.school-leaf > * {grid-area:1/1}
+.school-leaf img {width:44%; position:relative}
+.school-leaf > span {font-size:52px; position:relative}
+@container (min-width:520px) and (max-height:460px) {
+  .school-body {flex-direction:row}
+  .school-talk {width:38%; max-height:none; flex-direction:column; justify-content:safe center; border-top:0; border-left:2px solid #fde68a}
+  .school-talk > img {align-self:center}
+  .school-talk > div {flex:none; width:100%}
+}
+.talk-strip {
+  position:absolute; inset:0 0 auto; z-index:25; display:flex; align-items:center; gap:6px; padding:3px 10px; min-height:38px;
+  background:#ecfdf5; border-bottom:2px solid #6ee7b7; color:#064e3b; font-size:12px; font-weight:800; line-height:1.3; pointer-events:none;
+}
+.talk-strip[data-boss=true] {background:#312e81; border-color:#a5b4fc; color:white}
+.talk-strip img {width:30px; height:30px; object-fit:contain; flex-shrink:0}
+@media (orientation: landscape) and (min-width: 480px) and (max-height: 600px),
+       (orientation: landscape) and (min-width: 480px) and (any-pointer: coarse) {
+  .talk-strip {grid-area:1 / 2}
 }

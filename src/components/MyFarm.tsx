@@ -1,6 +1,9 @@
 import { Coin } from './Coin';
 import { useState } from 'react';
-import { Award, Check, ChevronRight, LockKeyhole, Pencil, Sprout, X } from 'lucide-react';
+import type { Grade, SchoolRecord } from '../school';
+import type { AppleVariety } from '../types';
+import { AppleLesson, SchoolShelf } from './AppleSchool';
+import { Apple, Award, Check, ChevronRight, LockKeyhole, Pencil, Sprout, X } from 'lucide-react';
 import { FARM_NAME_LIMIT, farmNameLength, validFarmName, farmSteps, type FarmTitle } from '../farm';
 import { soundManager } from '../sound';
 import { FarmScene } from './FarmScene';
@@ -52,6 +55,8 @@ type Props = {
   grow: () => void;
   equip: (id: string) => void;
   markSeen: () => void;
+  school: SchoolRecord;
+  finishLesson: (id: AppleVariety, result: Grade) => number;
 };
 
 function NameEditor({ name, rename, cancel }: Pick<Props, 'name' | 'rename'> & { cancel: () => void }) {
@@ -145,22 +150,26 @@ export function MyFarm({
   grow,
   equip,
   markSeen,
+  school,
+  finishLesson,
 }: Props) {
   const [editing, setEditing] = useState(false);
-  const [showTitles, setShowTitles] = useState(false);
+  const [page, setPage] = useState<'farm' | 'school' | 'titles'>('farm');
+  const showTitles = page === 'titles';
+  const [lesson, setLesson] = useState<AppleVariety | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [newIds, setNewIds] = useState<string[]>([]);
   const step = farmSteps[level],
     next = farmSteps[level + 1];
   const current = titles.find((t) => t.id === active)!;
   const earned = titles.filter((t) => t.earned);
-  function tab(titles: boolean) {
+  function tab(target: typeof page) {
     setConfirm(false);
-    if (titles && !showTitles) {
+    if (target === 'titles' && !showTitles) {
       setNewIds(unread);
       markSeen();
     }
-    setShowTitles(titles);
+    setPage(target);
     soundManager.playButtonClick();
   }
   return (
@@ -170,7 +179,10 @@ export function MyFarm({
       aria-label="自分の農園"
       className="absolute inset-0 z-40 flex flex-col bg-[#fff9e9] font-bold text-stone-800"
     >
-      {editing ? (
+      {lesson ? (
+        <AppleLesson variety={lesson} finish={finishLesson}
+          close={() => { setLesson(null); soundManager.playButtonClick(); }} />
+      ) : editing ? (
         <NameEditor
           name={name}
           cancel={() => setEditing(false)}
@@ -211,11 +223,15 @@ export function MyFarm({
             </button>
           </header>
           <nav className="flex gap-1 p-2 shrink-0 bg-white border-b border-amber-200">
-            <button className="farm-tab" aria-pressed={!showTitles} onClick={() => tab(false)}>
+            <button className="farm-tab" aria-pressed={page === 'farm'} onClick={() => tab('farm')}>
               <Sprout size={17} />
-              農園を育てる
+              農園
             </button>
-            <button className="farm-tab" aria-pressed={showTitles} onClick={() => tab(true)}>
+            <button className="farm-tab" aria-pressed={page === 'school'} onClick={() => tab('school')}>
+              <Apple size={17} />
+              りんご教室
+            </button>
+            <button className="farm-tab" aria-pressed={showTitles} onClick={() => tab('titles')}>
               <Award size={17} />
               称号 {earned.length}/{titles.length}
               {unread.length > 0 && (
@@ -223,7 +239,9 @@ export function MyFarm({
               )}
             </button>
           </nav>
-          {showTitles ? (
+          {page === 'school' ? (
+            <SchoolShelf record={school} start={id => { soundManager.playButtonClick(); setLesson(id); }} />
+          ) : showTitles ? (
             <div key="titles" className="min-h-0 flex-1 overflow-y-auto p-2 space-y-1.5">
               <p role="status" className="font-extrabold text-center text-sm text-indigo-950">
                 使用中の称号「<ruby>{current.name}<rt className="text-[9px]">{current.reading}</rt></ruby>」
@@ -301,7 +319,7 @@ export function MyFarm({
               </div>
               <footer className="shrink-0 text-center bg-white border-t border-amber-200 p-2 text-xs space-y-1.5">
                 {!next ? (
-                  <button className="farm-action" onClick={() => tab(true)}>
+                  <button className="farm-action" onClick={() => tab('titles')}>
                     「林檎王」獲得！ 称号を見る
                   </button>
                 ) : confirm ? (
