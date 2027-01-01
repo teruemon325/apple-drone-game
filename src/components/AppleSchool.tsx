@@ -7,6 +7,7 @@ import {
   type Grade, type Job, type SchoolRecord,
 } from '../school';
 import { soundManager } from '../sound';
+import type { BugBook } from '../bugBook';
 import type { AppleVariety } from '../types';
 import { Coin } from './Coin';
 import { opening, views } from './SchoolJobs';
@@ -54,9 +55,10 @@ export function SchoolShelf({ record, start }: { record: SchoolRecord; start: (i
 // Kept while the page is open, so two lessons in a row differ.
 const lastRoute: Partial<Record<AppleVariety, Job[]>> = {};
 
-export function AppleLesson({ variety, grown, close, finish }: {
+export function AppleLesson({ variety, grown, bugBook, close, finish }: {
   variety: AppleVariety;
   grown: boolean;
+  bugBook: BugBook;
   close: () => void;
   finish: (id: AppleVariety, result: Grade) => number;
 }) {
@@ -138,7 +140,7 @@ export function AppleLesson({ variety, grown, close, finish }: {
       ) : (
         <div className="school-body">
           <div className="school-work" inert={!!complete}>
-            <Work key={route[step]} variety={variety} say={setMessage}
+            <Work key={route[step]} variety={variety} bugBook={bugBook} say={setMessage}
               miss={text => { misses.current++; setMessage(text); soundManager.playWrong(); }}
               done={text => {
                 setStars(prev => [...prev, starsForMisses(misses.current)]);

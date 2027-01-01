@@ -1,5 +1,6 @@
 import { Coin } from './Coin';
 import { useState } from 'react';
+import type { BugBook } from '../bugBook';
 import type { Grade, SchoolRecord } from '../school';
 import type { AppleVariety } from '../types';
 import { AppleLesson, SchoolShelf } from './AppleSchool';
@@ -56,6 +57,7 @@ type Props = {
   equip: (id: string) => void;
   markSeen: () => void;
   school: SchoolRecord;
+  bugBook: BugBook;
   finishLesson: (id: AppleVariety, result: Grade) => number;
 };
 
@@ -151,6 +153,7 @@ export function MyFarm({
   equip,
   markSeen,
   school,
+  bugBook,
   finishLesson,
 }: Props) {
   const [editing, setEditing] = useState(false);
@@ -180,7 +183,7 @@ export function MyFarm({
       className="absolute inset-0 z-40 flex flex-col bg-[#fff9e9] font-bold text-stone-800"
     >
       {lesson ? (
-        <AppleLesson variety={lesson} grown={!!school[lesson]} finish={finishLesson}
+        <AppleLesson variety={lesson} grown={!!school[lesson]} bugBook={bugBook} finish={finishLesson}
           close={() => { setLesson(null); soundManager.playButtonClick(); }} />
       ) : editing ? (
         <NameEditor

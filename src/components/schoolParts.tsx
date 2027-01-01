@@ -1,12 +1,15 @@
 // Drawing and input pieces shared by every orchard job.
 import { useEffect, useRef, type FC, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { pests } from '../bossArt';
+import type { BugBook, BugId } from '../bugBook';
 import type { Bug } from '../school';
 import { art } from '../seasonArt';
 import type { AppleVariety } from '../types';
 
 export type JobProps = {
   variety: AppleVariety;
+  /** What the player has met in flight; known insects give a hint. */
+  bugBook: BugBook;
   say: (text: string) => void;
   miss: (text: string) => void;
   done: (text: string) => void;
@@ -70,7 +73,7 @@ export function BugImage({ bug }: { bug: Pick<Bug, 'art'> & { name?: string } })
   const picture = bug.art === 'bee' || bug.art === 'ladybug' ? art[bug.art] : pests[bug.art];
   return typeof picture === 'string' ? <span>{picture}</span> : <img src={picture.src} alt={bug.name ?? ''} />;
 }
-export const bugSource = (id: Bug['art']) => {
+export const bugSource = (id: BugId) => {
   const picture = id === 'bee' || id === 'ladybug' ? art[id] : pests[id];
   return typeof picture === 'string' ? '' : picture.src;
 };
@@ -97,6 +100,9 @@ export function useLoop(active: boolean, step: (ms: number) => void) {
     return () => cancelAnimationFrame(id);
   }, [active]);
 }
+export const HintButton = ({ onHint }: { onHint: () => void }) => (
+  <button type="button" className="school-hint" onClick={onHint}>📖 図鑑のヒント</button>
+);
 export const StartGate = ({ onStart }: { onStart: () => void }) => (
   <div className="school-gate"><button type="button" onClick={onStart}>はじめる！</button></div>
 );

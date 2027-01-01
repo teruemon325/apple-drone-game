@@ -19,3 +19,20 @@
 | 色の見きわめ | シナノゴールドは表面色の指数5がめやす。食味なども合わせて判断する | [青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/nosui/files/h24KF2.pdf) |
 
 「箱づめ（選果）」と「やさしくもぐ」は、一般的な作業として紹介しています。雨雲や害虫さがしの動きは、ゲームのための表現です。
+
+## 虫と敵の図鑑
+
+| ページ | 内容 | 参考資料 |
+|---|---|---|
+| アブラムシ | 葉を巻く、ちぢれさせる | [宮城県](https://www.pref.miyagi.jp/documents/38680/v3-1-2.pdf)、[青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/nosui/files/H22-57.pdf) |
+| ハマキムシ | 交信かく乱剤で交尾を妨げる | [青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/nosui/files/H15-114.pdf) |
+| カミキリムシ | 木くず（フラス）の出た穴から幼虫を退治する。資料は主にモモやサクラのクビアカツヤカミキリ | [農林水産省](https://www.maff.go.jp/j/syouan/syokubo/keneki/k_kokunai/kubiaka/attach/pdf/kubiaka-9.pdf) |
+| ハダニ | 下草を残してカブリダニを守る | [農研機構・秋田県](https://www.naro.go.jp/PUBLICITY_REPORT/publication/files/Jirei_7_Ringo_Akita.pdf)、[岩手県](https://www.pref.iwate.jp/agri/_res/projects/project_agri/_page_/002/004/325/ringo_hadani.pdf) |
+| カメムシ | 実のくぼみ、スギ・ヒノキ林からの飛来、網 | [農林水産省](https://www.maff.go.jp/j/syouan/syokubo/gaicyu/attach/pdf/kamemusi-1.pdf)、[茨城県](https://www.pref.ibaraki.jp/nourinsuisan/nosose/byobo/boujosidou/shiryoshitsu/shiryo-kajukame.html) |
+| アケビコノハ | 日没後に飛来し、小さな穴をあける。黄色い明かり | [佐賀県](https://www.pref.saga.lg.jp/kiji00321899/3_21899_360244_up_vjaa51pd.pdf)、[徳島県](https://www.pref.tokushima.lg.jp/file/attachment/430678.pdf) |
+| カラス | 鳥害のおよそ半分。テグスと網 | [農研機構](https://www.naro.go.jp/org/nilgs/choju/wildlife/NARO_phamplet_180315.pdf) |
+| カビ | 黒星病の伝染源になる落ち葉を運び出す | [青森県](https://www.pref.aomori.lg.jp/release/files/2023/75685.pdf) |
+| 氷のかたまり | 開花期は低温に弱い。防霜ファン | [青森県](https://www.pref.aomori.lg.jp/release/files/2026/80513.pdf) |
+| つらら | でき方と、気温による形の違い | [日本気象学会](https://www.metsoc.jp/tenki/pdf/1957/1957_02_0055.pdf) |
+| ミツバチ | マメコバチの巣箱の管理 | [青森県](https://www.pref.aomori.lg.jp/release/files/2025/78477.pdf) |
+| サソリ | 紫外線で青緑色に光る | [論文の紹介](https://whitecross.co.jp/pub-med/view/32623227) |

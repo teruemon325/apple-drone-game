@@ -1,10 +1,11 @@
 // Jobs that give each apple variety a lesson of its own.
 import { useMemo, useRef, useState, type FC, type PointerEvent } from 'react';
 import { appleSprite, apples } from '../apples';
+import { pagesOpen } from '../bugBook';
 import { bugs, clues, shuffle, type Job } from '../school';
 import { soundManager } from '../sound';
 import {
-  BugImage, bugSource, Flower, FRUIT, Image, scenePoint, Scene, StartGate, Tap, useLoop, YoungFruit, type JobProps,
+  BugImage, bugSource, HintButton, Flower, FRUIT, Image, scenePoint, Scene, StartGate, Tap, useLoop, YoungFruit, type JobProps,
 } from './schoolParts';
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
@@ -273,18 +274,24 @@ const Whack: FC<JobProps> = ({ say, miss, done }) => {
   );
 };
 
-const Clue: FC<JobProps> = ({ say, miss, done }) => {
+const Clue: FC<JobProps> = ({ bugBook, say, miss, done }) => {
   const rounds = useMemo(() => shuffle(clues).slice(0, 5).map(clue => ({
     ...clue, choices: shuffle([clue, ...shuffle(clues.filter(c => c.art !== clue.art)).slice(0, 2)]).map(c => bugs.find(b => b.art === c.art)!),
   })), []);
   const [n, setN] = useState(0);
   const [solved, setSolved] = useState(false);
+  const [ruledOut, setRuledOut] = useState<string>();
   const round = rounds[n];
   return (
     <div className="school-choice" style={{ background: 'linear-gradient(#a9e4ff,#6fbf66)' }}>
-      <p><small>手がかり {n + 1} / {rounds.length}</small><br /><span className="text-xl">{round.icon}</span> {round.text}</p>
+      <p><small>手がかり {n + 1} / {rounds.length}</small>
+        {!solved && !ruledOut && pagesOpen(bugBook, round.art) > 1 && <HintButton onHint={() => {
+          const wrong = round.choices.find(bug => bug.art !== round.art)!;
+          setRuledOut(wrong.art);
+          say(`図鑑でしらべると、${wrong.name}ではなさそう。のこりは2ひき！`);
+        }} />}<br /><span className="text-xl">{round.icon}</span> {round.text}</p>
       <div>
-        {round.choices.filter(bug => !solved || bug.art === round.art).map(bug => (
+        {round.choices.filter(bug => (!solved || bug.art === round.art) && bug.art !== ruledOut).map(bug => (
           <button type="button" key={bug.art} className="school-suspect" onClick={() => {
             if (solved) return;
             if (bug.art !== round.art) return miss(`${bug.name}ではなさそう。${bug.fact}`);
@@ -300,6 +307,7 @@ const Clue: FC<JobProps> = ({ say, miss, done }) => {
         if (n + 1 === rounds.length) return done('ぜんぶ解決！ 農家さんも、葉や幹の小さな変化を見のがさないように見回っているよ。');
         setN(n + 1);
         setSolved(false);
+        setRuledOut(undefined);
         say('次の手がかりだよ。だれのしわざかな？');
       }}>{n + 1 < rounds.length ? '次の手がかりへ' : '報告する'}</button>}
       </div>

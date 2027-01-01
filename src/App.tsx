@@ -53,6 +53,7 @@ import { bossNames, bossSprite, drawBoss, pests, goldenApple } from './bossArt';
 import { shuffledQuiz, questions } from './questions';
 import { FlightMenu, TitleFlight, Daily, Sensitivity } from './components/FlightMenu';
 import { PINCH, story } from './story';
+import { meetBug, validBugBook, type BugBook, type BugId } from './bugBook';
 import { finishApple, validSchool, type Grade, type SchoolRecord } from './school';
 import type { AppleVariety } from './types';
 import terubo from './assets/characters/terubo.webp';
@@ -274,6 +275,8 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   const [farmName, setFarmName] = useSaved('orchard_farm_name_v1', '', validFarmName);
   const [farmOpen, setFarmOpen] = useState(false);
   const [school, setSchool] = useSaved<SchoolRecord>('orchard_school_v1', {}, validSchool);
+  const [bugBook, setBugBook] = useSaved<BugBook>('orchard_bugbook_v1', {}, validBugBook);
+  const bugBookRef = useRef(bugBook);
   const [selectedTitle, setSelectedTitle] = useSaved('orchard_title_v1', 'farmer', v => typeof v === 'string');
   const [seenTitles, setSeenTitles] = useSaved<string[]>('orchard_seen_titles_v1', ['farmer'], Array.isArray);
   const [rushWon, setRushWon] = useSaved('orchard_rush_win_v1', false, v => typeof v === 'boolean');
@@ -1206,14 +1209,14 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     }
   };
 
-  const spawnFloatingText = (x: number, y: number, text: string, color: string) => {
+  const spawnFloatingText = (x: number, y: number, text: string, color: string, life = 1) => {
     entitiesRef.current.floatingTexts.push({
       id: Math.random().toString(36).substr(2, 9),
       x,
       y,
       text,
       color,
-      life: 1,
+      life,
     });
   };
 
@@ -1243,6 +1246,13 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     [earnFruit]
   );
 
+  const meet = useCallback((id: BugId) => {
+    const { book, news } = meetBug(bugBookRef.current, id);
+    bugBookRef.current = book;
+    setBugBook(book);
+    if (news) spawnFloatingText(CANVAS_WIDTH / 2, 150, news, '#a7f3d0', 2.2);
+  }, [setBugBook]);
+
   const recordEnemyDefeat = useCallback(
     (e: Enemy, now: number) => {
       const refs = entitiesRef.current;
@@ -1254,6 +1264,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       refs.bugCombo = now <= refs.comboExpiresAt ? refs.bugCombo + 1 : 1;
       refs.comboExpiresAt = now + COMBO_WINDOW_MS;
       record('combo', refs.bugCombo);
+      if (e.type !== 'BOSS' && !e.isBoss) meet(e.type);
       if (!e.isBoss) record('bugs');
       else if (!rush && gameState.stage !== 'KING') record(gameState.stage);
       dailyTick(e.isBoss?'boss':'bugs');
@@ -1606,6 +1617,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     const friend = gameState.status === 'PLAYING' && friendAt(gameState.stage, refs.stageTimer);
     if (friend && !helper.taken.has(friend.kind) && Math.hypot(friend.x - p.x, friend.y - p.y) < 49) {
       helper.taken.add(friend.kind);
+      meet(friend.kind);
       soundManager.playAppleCollect('ORIN');
       if (friend.kind === 'bee') {
         setPlayer(prev => ({ ...prev, score: prev.score + 800,
@@ -2079,7 +2091,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       setGameState(prev => ({ ...prev, status: 'GAMEOVER', reviveToBoss: diedOnBoss }));
       return false;
     }
-  }, [gameState.status, gameState.stage, gameState.level, gameState.continuesLeft, earnFruit, recordEnemyDefeat, recordScoreGain, record, collect, finishBoss, dailyTick, mode, difficulty]);
+  }, [gameState.status, gameState.stage, gameState.level, gameState.continuesLeft, earnFruit, recordEnemyDefeat, recordScoreGain, record, collect, meet, finishBoss, dailyTick, mode, difficulty]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -3589,7 +3601,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
             onStart={chooseStage} close={()=>setMenu(false)} daily={daily} />}
           {farmOpen && gameState.status === 'START' && (
             <MyFarm name={farmName} rename={setFarmName} level={farmLevel} balance={fruitBank} titles={titles} active={activeTitle.id}
-              unread={unread} grow={advanceFarm} school={school} finishLesson={finishLesson}
+              unread={unread} grow={advanceFarm} school={school} bugBook={bugBook} finishLesson={finishLesson}
               markSeen={() => setSeenTitles(titles.filter(t => t.earned).map(t => t.id))}
               equip={id => { setSelectedTitle(id); soundManager.playButtonClick(); }}
               close={() => { setFarmOpen(false); soundManager.playButtonClick(); }}
@@ -3604,6 +3616,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                 initialTab={showGuide}
                 badges={badges}
                 harvest={harvest}
+                bugBook={bugBook}
                 totalScore={totalScore}
                 highScore={highScore}
                 onClose={() => {

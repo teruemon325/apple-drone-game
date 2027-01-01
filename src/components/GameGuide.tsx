@@ -5,6 +5,7 @@ import { QUIZ_REWARD } from './StageQuiz';
 import terubo from '../assets/characters/terubo.webp';
 import { FarmBook } from './FarmBook';
 import type { Harvest } from '../apples';
+import type { BugBook } from '../bugBook';
 import React, { useState } from 'react';
 import type { Badge } from '../missions';
 import { BadgeBook } from './BadgeBook';
@@ -32,6 +33,7 @@ interface GameGuideProps {
   difficulty: Difficulty;
   badges: Badge[];
   harvest: Harvest;
+  bugBook: BugBook;
   initialTab: 'HOWTO' | 'BADGES';
   totalScore: number;
   highScore: number;
@@ -44,6 +46,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
   badges,
   difficulty,
   harvest,
+  bugBook,
   initialTab,
   totalScore,
   highScore,
@@ -102,7 +105,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
           ))}
         </div>
         <div key={tab} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3 space-y-2.5">
-          {tab === 'APPLES' && <FarmBook harvest={harvest} badges={badges} difficulty={difficulty} />}
+          {tab === 'APPLES' && <FarmBook harvest={harvest} bugBook={bugBook} badges={badges} difficulty={difficulty} />}
           {tab === 'BADGES' && <BadgeBook badges={badges} />}
           {tab === 'HOWTO' && (
             <>
@@ -126,7 +129,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                     <p>アイテムと強化ボーナスの回復量は半分。復活は冒険全体で1回だけ。ハートの買い足しはできないよ。</p>
                   </div>
                 )}
-                <button type="button" onClick={()=>setTab('APPLES')} className="min-h-11 px-2 w-full rounded-lg text-white bg-teal-700">農園図鑑を開く（りんご・ボス・農園教室）</button>
+                <button type="button" onClick={()=>setTab('APPLES')} className="min-h-11 px-2 w-full rounded-lg text-white bg-teal-700">農園図鑑を開く（りんご・虫と敵・ボス）</button>
               </div>
               {/* Controls */}
               <div className="bg-sky-50/80 border border-sky-200/80 rounded-xl p-3 space-y-1.5">

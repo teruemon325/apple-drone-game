@@ -5,7 +5,9 @@ import type { Badge } from '../missions';
 import terubo from '../assets/characters/terubo.webp';
 import { goldenApple } from '../bossArt';
 import type { Harvest } from '../apples';
+import type { BugBook } from '../bugBook';
 import { AppleBook } from './AppleBook';
+import { BugBookPage } from './BugBookPage';
 
 const tactics = {
   SPRING: ['こちらをねらう金色のしずく3つ', 'しずくが飛んだら横にずれよう。3つのしずくの間を抜けるのがコツ！'],
@@ -147,13 +149,13 @@ const jobs = [
     '訓練を受けた人が、風や周囲の安全、薬剤の決まりを確かめて農薬を散布するよ。実際の農園では弾は撃たないよ。',
   ],
 ];
-export function FarmBook({ harvest, badges, difficulty }: { harvest: Harvest; badges: Badge[]; difficulty: Difficulty }) {
+export function FarmBook({ harvest, bugBook, badges, difficulty }: { harvest: Harvest; bugBook: BugBook; badges: Badge[]; difficulty: Difficulty }) {
   const [tab, select] = useState(0);
   const bosses = badges.filter((b) => b.boss);
   return (
     <section className="text-slate-800 text-xs font-bold space-y-2">
-      <nav className="grid grid-cols-4 gap-1">
-        {['りんご', 'ボス', '春夏秋冬', 'ドローン'].map((title, i) => (
+      <nav className="grid grid-cols-5 gap-1">
+        {['りんご', '虫と敵', 'ボス', '春夏秋冬', 'ドローン'].map((title, i) => (
           <button
             type="button"
             className="rounded-lg bg-emerald-50 text-emerald-800 text-[11px] min-h-11 aria-pressed:bg-teal-700 aria-pressed:text-white"
@@ -177,6 +179,8 @@ export function FarmBook({ harvest, badges, difficulty }: { harvest: Harvest; ba
           </div>
         </>
       ) : tab === 1 ? (
+        <BugBookPage book={bugBook} />
+      ) : tab === 2 ? (
         <>
           <h3 className="text-base text-indigo-900">
             ボス図鑑　{bosses.filter((b) => b.earned).length} / 8
@@ -216,17 +220,17 @@ export function FarmBook({ harvest, badges, difficulty }: { harvest: Harvest; ba
             <img src={terubo} alt="テルボ" className="size-20 shrink-0" />
             <div>
               <p className="text-teal-800">テルボの農園教室</p>
-              <h3 className="text-base">{tab === 2 ? 'りんご畑の1年' : '農業で働くドローン'}</h3>
+              <h3 className="text-base">{tab === 3 ? 'りんご畑の1年' : '農業で働くドローン'}</h3>
             </div>
           </header>
-          {tab === 2 && (
+          {tab === 3 && (
             <aside className="rounded-xl bg-amber-50 p-3 leading-relaxed space-y-1">
               <h4 className="text-amber-900 text-sm">りんご畑の小さな味方</h4>
               <p>🐝 ミツバチの働きバチは、花粉を運んで受粉を手伝うよ。女王バチは巣で卵を産むんだ。</p>
               <p>🐞 ナナホシテントウは、幼虫も成虫も、新しい芽や葉から汁を吸うアブラムシを食べてくれるよ。</p>
             </aside>
           )}
-          {tab === 2 && (
+          {tab === 3 && (
             <aside className="rounded-xl bg-emerald-50 p-3 leading-relaxed space-y-1">
               <h4 className="text-emerald-900 text-sm">木のどこを見回る？</h4>
               <p>🌿 葉の裏には、汁を吸う小さなハダニがいることがあるよ。くるっと巻いた葉の中にはハマキムシがかくれているかも。</p>
@@ -234,7 +238,7 @@ export function FarmBook({ harvest, badges, difficulty }: { harvest: Harvest; ba
               <p>🍎 夜になると、アケビコノハというガが熟したりんごの汁を吸いに来ることがあるよ。</p>
             </aside>
           )}
-          {tab === 2
+          {tab === 3
             ? seasons.map(([season, title, desc], i) => (
                 <article key={season} className="rounded-xl border p-2 border-emerald-100">
                   <OrchardScene season={i} />

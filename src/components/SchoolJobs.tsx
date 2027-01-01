@@ -1,10 +1,11 @@
 import { useMemo, useRef, useState, type FC, type PointerEvent } from 'react';
 import { appleSprite, apples } from '../apples';
+import { bugEntries, pagesOpen } from '../bugBook';
 import { patrolRound, plants, shuffle, type Job } from '../school';
 import { soundManager } from '../sound';
 import type { AppleVariety } from '../types';
 import { extraViews } from './SchoolGames';
-import { BugImage, Flower, FRUIT, Image, LEAF, scenePoint, Scene, Tap, YoungFruit, type JobProps } from './schoolParts';
+import { BugImage, HintButton, Flower, FRUIT, Image, LEAF, scenePoint, Scene, Tap, YoungFruit, type JobProps } from './schoolParts';
 
 const keep = [
   'M160 176Q110 164 46 122', 'M160 176Q212 164 276 122', 'M160 138Q122 104 84 46', 'M160 138Q198 104 238 46',
@@ -216,7 +217,7 @@ const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
   );
 };
 
-const Patrol: FC<JobProps> = ({ say, miss, done }) => {
+const Patrol: FC<JobProps> = ({ bugBook, say, miss, done }) => {
   const round = useMemo(() => patrolRound(), []);
   const [i, setI] = useState(0);
   const [solved, setSolved] = useState(false);
@@ -239,7 +240,10 @@ const Patrol: FC<JobProps> = ({ say, miss, done }) => {
         </svg>
         <BugImage bug={bug} />
       </div>
-      <b>{bug.name}</b>
+      <div className="school-name">
+        <b>{bug.name}</b>
+        {!solved && pagesOpen(bugBook, bug.art) > 0 && <HintButton onHint={() => say(`図鑑のメモ：${bugEntries[bug.art].hint} 味方かな？ 害虫かな？`)} />}
+      </div>
       <div>
         {!solved ? (
           <>
