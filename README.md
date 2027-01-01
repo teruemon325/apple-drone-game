@@ -33,4 +33,4 @@ npm run build -- --base=./
 
 ## テルボのりんごづくり教室
 
-自分の農園の「りんご教室」で、りんご農家の1年を6つの仕事で体験できます。仕事の内容は `src/school.ts`、画面は `src/components/SchoolJobs.tsx`、参考資料は [docs/apple-school-sources.md](docs/apple-school-sources.md) にあります。
+自分の農園の「りんご教室」で、りんご農家の1年を6つの仕事で体験できます。仕事は品種ごとに違い、2回目からは組み合わせも変わります。仕事の内容は `src/school.ts`、画面は `src/components/SchoolJobs.tsx` と `SchoolGames.tsx`、参考資料は [docs/apple-school-sources.md](docs/apple-school-sources.md) にあります。

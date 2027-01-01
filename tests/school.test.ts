@@ -1,21 +1,45 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import {
-  finishApple, grade, jobs, patrolRound, plants, prize, schoolOrder, starsForMisses, unlocked, validSchool, weakest,
+  bugs, clues, finishApple, firstRoute, grade, patrolRound, planLesson, plants, prize, schoolOrder, starsForMisses, unlocked, validSchool, weakest,
 } from '../src/school';
 import { PINCH, story, STRIP_LIMIT } from '../src/story';
 
-const perfect = { prune: 3, pollen: 3, thin: 3, patrol: 3, color: 3, harvest: 3 };
+const route = firstRoute.FUJI;
 
 test('every apple can be finished, and mistakes lower only the related quality', () => {
   assert.deepEqual([0, 1, 2, 3, 20].map(starsForMisses), [3, 2, 2, 1, 1]);
-  assert.deepEqual(grade(perfect), [3, 3, 3]);
-  assert.deepEqual(grade({ ...perfect, thin: 1 }), [1, 3, 3]);
+  assert.deepEqual(grade([3, 3, 3, 3, 3, 3]), [3, 3, 3]);
+  assert.deepEqual(grade([3, 3, 1, 3, 3, 3]), [1, 3, 3]);
+  assert.deepEqual(grade([3, 3, 3, 3, 2, 3]), [3, 2, 3]);
   assert.equal(prize([3, 3, 3]), '金賞');
   assert.equal(prize([1, 1, 1]), '銅賞');
-  assert.equal(weakest(perfect), undefined);
-  assert.equal(weakest({ ...perfect, color: 2 })?.id, 'color');
-  assert.equal(jobs.length, 6);
+  assert.equal(weakest(route, [3, 3, 3, 3, 3, 3]), undefined);
+  assert.equal(weakest(route, [3, 3, 3, 3, 2, 3])?.name, '光を当てる');
+});
+
+test('each variety brings its own jobs, and later lessons never repeat themselves', () => {
+  const routes = schoolOrder.map(id => firstRoute[id]);
+  assert.equal(new Set(routes.map(r => r.join())).size, schoolOrder.length);
+  for (let i = 1; i < routes.length; i++) {
+    const before = new Set(routes.slice(0, i).flat());
+    assert.ok(routes[i].filter(job => !before.has(job)).length >= 2, schoolOrder[i]);
+  }
+  for (const id of schoolOrder) {
+    assert.deepEqual(planLesson(id, false), firstRoute[id]);
+    let last = firstRoute[id];
+    for (let i = 0; i < 60; i++) {
+      const next = planLesson(id, true, last);
+      assert.equal(next.length, 6);
+      assert.notEqual(next.join(), last.join());
+      assert.equal(next.includes('bag'), next.includes('unbag'));
+      if (!plants[id].red) assert.ok(!next.includes('bag'));
+      if (id !== 'TSUGARU') assert.ok(!next.includes('drop'));
+      if (id !== 'SHINANO') assert.ok(!next.includes('chart'));
+      last = next;
+    }
+  }
+  assert.ok(clues.every(c => bugs.some(b => b.art === c.art)));
 });
 
 test('varieties unlock in order and only a better result replaces the record', () => {

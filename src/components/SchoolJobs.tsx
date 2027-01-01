@@ -1,66 +1,25 @@
-import { useMemo, useRef, useState, type FC, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FC, type PointerEvent } from 'react';
 import { appleSprite, apples } from '../apples';
-import { pests } from '../bossArt';
 import { patrolRound, plants, shuffle, type Job } from '../school';
-import { art } from '../seasonArt';
 import { soundManager } from '../sound';
 import type { AppleVariety } from '../types';
-
-export type JobProps = {
-  variety: AppleVariety;
-  say: (text: string) => void;
-  miss: (text: string) => void;
-  done: (text: string) => void;
-};
-const FRUIT = 'M0 -20C-25 -32 -34 -4 -19 16Q-12 24 0 20Q12 24 19 16C34 -4 25 -32 0 -20Z';
-const LEAF = 'M0 0Q-20 -14 0 -44Q20 -14 0 0Z';
-
-const Tap: FC<{ label: string; onTap: () => void; children: ReactNode; disabled?: boolean }> = ({
-  label, onTap, children, disabled = false,
-}) => {
-  return (
-    <g
-      role="button" tabIndex={disabled ? -1 : 0} aria-label={label} aria-disabled={disabled}
-      className="school-tap"
-      onClick={disabled ? undefined : onTap}
-      onKeyDown={(e: KeyboardEvent) => {
-        if (disabled || (e.key !== 'Enter' && e.key !== ' ')) return;
-        e.preventDefault();
-        onTap();
-      }}
-    >
-      {children}
-    </g>
-  );
-};
-
-function Scene({ sky, hill, label, children, ...events }: {
-  sky: string; hill: string; label: string; children: ReactNode;
-  onPointerDown?: (e: PointerEvent<SVGSVGElement>) => void;
-  onPointerMove?: (e: PointerEvent<SVGSVGElement>) => void;
-}) {
-  return (
-    <svg viewBox="0 0 320 250" className="school-scene" role="group" aria-label={label}
-      style={{ background: `linear-gradient(${sky}, ${hill} 88%)` }} {...events}>
-      <path d="M-400 206Q-100 172 60 200T330 190T720 200V700H-400Z" fill={hill} />
-      {children}
-    </svg>
-  );
-}
-const Image = ({ src, x, y, size }: { src: string; x: number; y: number; size: number }) => (
-  <image href={src} x={x - size / 2} y={y - size / 2} width={size} height={size} />
-);
+import { extraViews } from './SchoolGames';
+import { BugImage, Flower, FRUIT, Image, LEAF, scenePoint, Scene, Tap, YoungFruit, type JobProps } from './schoolParts';
 
 const keep = [
   'M160 176Q110 164 46 122', 'M160 176Q212 164 276 122', 'M160 138Q122 104 84 46', 'M160 138Q198 104 238 46',
 ];
-const crowded = [
-  { d: 'M108 158Q96 116 124 66', why: '重なる枝' }, { d: 'M212 158Q224 116 198 66', why: '重なる枝' },
-  { d: 'M160 130Q148 86 166 30', why: '内がわの枝' },
-  { d: 'M66 134Q76 96 128 104', why: '重なる枝' }, { d: 'M256 134Q244 96 194 104', why: '重なる枝' },
+const layouts = [
+  [['M108 158Q96 116 124 66', '重なる枝'], ['M212 158Q224 116 198 66', '重なる枝'], ['M160 130Q148 86 166 30', '内がわの枝'],
+    ['M66 134Q76 96 128 104', '重なる枝'], ['M256 134Q244 96 194 104', '重なる枝']],
+  [['M84 146Q62 104 78 68Q86 84 112 74', '重なる枝'], ['M236 146Q262 108 222 56', '重なる枝'], ['M152 130Q134 84 148 34', '内がわの枝'],
+    ['M168 130Q188 84 174 34', '内がわの枝'], ['M120 162Q150 132 108 82', '重なる枝']],
+  [['M100 156Q130 128 92 58', '重なる枝'], ['M224 154Q200 120 232 62', '重なる枝'], ['M118 96Q150 82 142 44', '内がわの枝'],
+    ['M204 92Q176 80 178 40', '内がわの枝'], ['M62 130Q50 96 104 72', '重なる枝']],
 ];
 const Prune: FC<JobProps> = ({ say, miss, done }) => {
   const [cut, setCut] = useState<number[]>([]);
+  const crowded = useMemo(() => shuffle(layouts)[0].map(([d, why]) => ({ d, why })), []);
   return (
     <Scene sky="#c7dcf7" hill="#f5f8ff" label="冬のりんごの木">
       {[70, 160, 250].map((x, i) => (
@@ -96,16 +55,10 @@ const Prune: FC<JobProps> = ({ say, miss, done }) => {
 };
 
 const blossoms = [[56, 66], [116, 40], [184, 56], [256, 44], [272, 116], [204, 124], [132, 112], [60, 140]];
-const Flower = ({ on }: { on: boolean }) => (
-  <>
-    {[0, 72, 144, 216, 288].map(a => <ellipse key={a} transform={`rotate(${a})`} cy="-12" rx="8" ry="11"
-      fill={on ? '#fff' : '#ffe3ef'} stroke="#f3a6c4" />)}
-    <circle r="6" fill={on ? '#ffb703' : '#d9e8a0'} />
-  </>
-);
 const Pollen: FC<JobProps> = ({ variety, say, miss, done }) => {
   const { partner } = plants[variety];
   const choices = useMemo(() => shuffle([variety, partner]), [variety, partner]);
+  const dishes = useMemo(() => shuffle<AppleVariety>(['JONAGOLD', 'FUJI', 'ORIN']), []);
   const [chosen, setChosen] = useState(false);
   const [brush, setBrush] = useState({ x: 160, y: 205 });
   const touched = useRef(new Set<number>());
@@ -121,11 +74,38 @@ const Pollen: FC<JobProps> = ({ variety, say, miss, done }) => {
   }
   function move(e: PointerEvent<SVGSVGElement>) {
     if (!chosen || (e.pointerType === 'mouse' && !e.buttons)) return;
-    const matrix = e.currentTarget.getScreenCTM();
-    if (!matrix) return;
-    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse());
+    const p = scenePoint(e);
+    if (!p) return;
     setBrush({ x: p.x, y: p.y });
     blossoms.forEach(([x, y], i) => { if (Math.hypot(p.x - x, p.y - y) < 26) touch(i); });
+  }
+  if (!chosen && variety === 'JONAGOLD') {
+    return (
+      <div className="school-choice" style={{ background: 'linear-gradient(#bce8ff,#a8dc8c)' }}>
+        <p>顕微鏡で見ると、ほとんど芽が出ていない花粉があるよ。受粉に使えないのはどれ？</p>
+        <div>
+          {dishes.map(id => (
+            <button type="button" key={id} onClick={() => {
+              if (id !== 'JONAGOLD') return miss('この花粉は元気に芽（花粉管）をのばしているよ。芽の出ていない花粉をさがそう！');
+              setChosen(true);
+              soundManager.playCorrect();
+              say('正解！「ジョナゴールド」の花粉は受粉に使えないんだ。「ふじ」の花粉で花をなぞろう！');
+            }}>
+              <svg viewBox="0 0 80 80" aria-hidden="true">
+                <circle cx="40" cy="40" r="37" fill="#eef9ff" stroke="#7ba6bd" strokeWidth="4" />
+                {[[24, 24], [50, 20], [60, 42], [38, 42], [20, 50], [44, 62]].map(([x, y], i) => (
+                  <g key={x}>
+                    {(id !== 'JONAGOLD' || i === 3) && <path d={`M${x} ${y}q8 -8 6 6t8 6`} fill="none" stroke="#e59f1a" strokeWidth="3" strokeLinecap="round" />}
+                    <circle cx={x} cy={y} r="5" fill="#ffd34d" stroke="#b97909" />
+                  </g>
+                ))}
+              </svg>
+              {apples[id].name}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   }
   if (!chosen) {
     return (
@@ -171,14 +151,6 @@ const Pollen: FC<JobProps> = ({ variety, say, miss, done }) => {
   );
 };
 
-const YoungFruit = ({ r = 1, hurt = false }: { r?: number; hurt?: boolean }) => (
-  <g transform={`scale(${r})`}>
-    <path d="M0 -16Q1 -28 7 -36" stroke="#6b8b3a" strokeWidth="4" fill="none" strokeLinecap="round" />
-    <path d={FRUIT} fill="#9ccc55" stroke="#4d7c2a" strokeWidth="2" />
-    <ellipse cx="-9" cy="-7" rx="4" ry="7" fill="#fff" opacity=".55" />
-    {hurt && <path d="M3 0L13 -6M4 6L16 2M1 11L9 11" stroke="#70451f" strokeWidth="3.5" strokeLinecap="round" />}
-  </g>
-);
 const Thin: FC<JobProps> = ({ variety, say, miss, done }) => {
   const [gone, setGone] = useState<number[]>([]);
   const [second, setSecond] = useState(false);
@@ -249,7 +221,6 @@ const Patrol: FC<JobProps> = ({ say, miss, done }) => {
   const [i, setI] = useState(0);
   const [solved, setSolved] = useState(false);
   const bug = round[i];
-  const picture = bug.art === 'bee' || bug.art === 'ladybug' ? art[bug.art] : pests[bug.art];
   function answer(friend: boolean) {
     const text = `${bug.name}は${bug.friend ? '味方' : '害虫'}！ ${bug.fact}`;
     if (friend === bug.friend) {
@@ -266,7 +237,7 @@ const Patrol: FC<JobProps> = ({ say, miss, done }) => {
           <path d="M6 62Q50 -12 150 14Q186 26 196 54Q160 112 80 104Q30 98 6 62Z" fill="#3f9748" stroke="#23692f" strokeWidth="4" />
           <path d="M10 62Q100 40 190 54M60 54L84 22M60 54L80 92M110 48L136 20M110 48L132 94" stroke="#8fd07c" strokeWidth="3" fill="none" />
         </svg>
-        {typeof picture === 'string' ? <span>{picture}</span> : <img src={picture.src} alt={bug.name} />}
+        <BugImage bug={bug} />
       </div>
       <b>{bug.name}</b>
       <div>
@@ -383,15 +354,30 @@ const Harvest: FC<JobProps> = ({ variety, say, miss, done }) => {
 };
 
 export const views: Record<Job, FC<JobProps>> = {
+  ...extraViews,
   prune: Prune, pollen: Pollen, thin: Thin, patrol: Patrol, color: Coloring, harvest: Harvest,
 };
+const openings: Record<Job, string> = {
+  prune: '重なった細い枝と、内がわの混んだ枝を5本切ろう。外へ広がる太い枝は残してね！',
+  snow: '雪の重みで枝が折れそう！ つもった枝をタップして、折れる前に雪を落とそう！',
+  pollen: '花粉がつくと実が育つよ。まず花粉をえらぼう！',
+  bee: 'ハチになって飛ぼう！ 黄色い花で花粉をもらい、ピンクの花へ運んでね。雨雲に注意！',
+  thin: '1か所にたくさん実がついたね。まん中の1つを残して、まわりの実をタップ！',
+  race: 'いちばん大きくて元気な実を1つだけ残して、ほかの実を取ろう。まん中とはかぎらないよ！',
+  bag: '実を守る袋をかけるよ。傷のない、元気な実を4つえらんでタップ！',
+  patrol: 'この虫は、畑の味方かな？ それとも害虫かな？',
+  whack: '葉っぱから虫が顔を出すよ！ 害虫だけを10ぴき見つけよう。味方はタップしないでね！',
+  clue: '畑にのこった手がかりから、だれのしわざか当てよう！',
+  color: '実にかげを作っている葉だけを、3まい取ろう！',
+  unbag: '赤く色づける前に袋をはずすよ。まず、外がわの茶色い袋を4つタップ！',
+  chart: '見本の5番と同じ色の実が、とりごろだよ。どれかな？',
+  harvest: '食べごろの色になった実だけを、5こ収穫しよう！',
+  drop: '「つがる」は収穫前に落ちやすいんだ。かごを左右に動かして、落ちる実を受け止めよう！',
+  pluck: '実を指でおさえて、そっと上へ動かしてみよう。6こ収穫するよ！',
+  sort: '傷のある実はジュースへ。傷のない実は、大きさで箱に分けよう！',
+};
 export function opening(job: Job, variety: AppleVariety) {
-  return {
-    prune: '重なった細い枝と、内がわの混んだ枝を5本切ろう。外へ広がる太い枝は残してね！',
-    pollen: '花粉がつくと実が育つよ。まず花粉をえらぼう！',
-    thin: '1か所にたくさん実がついたね。まん中の1つを残して、まわりの実をタップ！',
-    patrol: 'この虫は、畑の味方かな？ それとも害虫かな？',
-    color: plants[variety].red ? '実にかげを作っている葉だけを、3まい取ろう！' : '品種の色に合わせて、育て方を考えよう！',
-    harvest: '食べごろの色になった実だけを、5こ収穫しよう！',
-  }[job];
+  if (job === 'pollen' && variety === 'JONAGOLD') return 'この品種の花粉には、ひみつがあるんだ。顕微鏡でしらべてみよう！';
+  if (job === 'color' && !plants[variety].red) return '品種の色に合わせて、育て方を考えよう！';
+  return openings[job];
 }

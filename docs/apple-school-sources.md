@@ -12,3 +12,10 @@
 | 色づけ | 葉つみが早すぎると、色や糖度が下がる | [青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/nosui/files/H26K4.pdf) |
 | 黄色い品種 | 赤く色づける管理がいらない。地色が黄色くなり始めたら収穫 | [岩手県](https://www.pref.iwate.jp/agri/_res/projects/project_agri/_page_/002/004/220/h16fukyu_12.pdf) |
 | 収穫 | 早生・中生・晩生の区分 | [青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/ringo/files/R5aomoriringo.pdf) |
+| 受粉 | ジョナゴールドは三倍体で、花粉親に使えない | [青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/nosui/files/H12-132-1.pdf) |
+| 雪おろし | 木の上の雪は、新しく軽いうちに早めに下ろす | [青森県](https://www.pref.aomori.lg.jp/release/files/2024/77445.pdf) |
+| 袋はずし | 外袋を取り、3〜5日ならしてから内袋を取る。内袋は、くもりか晴れの日中に取る | [青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/nosui/files/H17-79.pdf) |
+| 落ちる実 | つがるは収穫前の落果が多い | [岩手県](https://www.pref.iwate.jp/agri/_res/projects/project_agri/_page_/002/004/220/h23shidou_12.pdf) |
+| 色の見きわめ | シナノゴールドは表面色の指数5がめやす。食味なども合わせて判断する | [青森県](https://www.pref.aomori.lg.jp/soshiki/nourin/nosui/files/h24KF2.pdf) |
+
+「箱づめ（選果）」と「やさしくもぐ」は、一般的な作業として紹介しています。雨雲や害虫さがしの動きは、ゲームのための表現です。

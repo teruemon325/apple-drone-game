@@ -3,7 +3,7 @@ import { ChevronRight, LockKeyhole, X } from 'lucide-react';
 import { apples, appleSprite } from '../apples';
 import terubo from '../assets/characters/terubo.webp';
 import {
-  grade, gradeNames, jobs, prize, schoolOrder, starsForMisses, unlocked, weakest,
+  features, grade, gradeNames, jobInfo, planLesson, prize, schoolOrder, starsForMisses, unlocked, weakest,
   type Grade, type Job, type SchoolRecord,
 } from '../school';
 import { soundManager } from '../sound';
@@ -22,7 +22,7 @@ export function SchoolShelf({ record, start }: { record: SchoolRecord; start: (i
         <img src={terubo} alt="テルボ" className="size-14 shrink-0" />
         <p className="text-xs leading-relaxed">
           <b className="block text-sm text-emerald-900">テルボのりんごづくり教室</b>
-          りんご農家の1年を体験しよう！ 6つの仕事で、自分だけのりんごを育てるよ。
+          りんご農家の1年を体験しよう！ 品種ごとに仕事がちがって、2回目からは組み合わせも変わるよ。
         </p>
       </div>
       <h3 className="text-center text-sm text-amber-900">品評会の棚 ・ 育てる品種をえらぼう</h3>
@@ -39,7 +39,7 @@ export function SchoolShelf({ record, start }: { record: SchoolRecord; start: (i
                   {gradeNames.map((name, n) => <span key={name} className="whitespace-nowrap">{name}<Stars n={best[n]} /></span>)}
                 </span>
               ) : (
-                <span className="text-[11px] text-stone-600">{open ? 'はじめて育てる' : `「${apples[schoolOrder[i - 1]].name}」を育てると登場`}</span>
+                <span className="text-[11px] text-stone-600">{open ? features[id] : `「${apples[schoolOrder[i - 1]].name}」を育てると登場`}</span>
               )}
             </span>
             {open ? <span className="flex items-center text-xs text-emerald-800">育てる<ChevronRight size={16} /></span> : <LockKeyhole size={18} />}
@@ -51,20 +51,27 @@ export function SchoolShelf({ record, start }: { record: SchoolRecord; start: (i
   );
 }
 
-export function AppleLesson({ variety, close, finish }: {
+// Kept while the page is open, so two lessons in a row differ.
+const lastRoute: Partial<Record<AppleVariety, Job[]>> = {};
+
+export function AppleLesson({ variety, grown, close, finish }: {
   variety: AppleVariety;
+  grown: boolean;
   close: () => void;
   finish: (id: AppleVariety, result: Grade) => number;
 }) {
   const [step, setStep] = useState(0);
-  const [misses, setMisses] = useState(0);
-  const [stars, setStars] = useState<Partial<Record<Job, number>>>({});
-  const [message, setMessage] = useState(() => opening(jobs[0].id, variety));
+  const [route] = useState(() => planLesson(variety, grown, lastRoute[variety]));
+  // Timed jobs report from an animation frame, so the count is not state.
+  const misses = useRef(0);
+  const [stars, setStars] = useState<number[]>([]);
+  const [message, setMessage] = useState(() => opening(route[0], variety));
   const [result, setResult] = useState<{ grade: Grade; coins: number }>();
   const root = useRef<HTMLElement>(null);
-  const job = jobs[step];
-  const Work = views[job.id];
-  const complete = stars[job.id];
+  const job = jobInfo(route[step]);
+  const Work = views[route[step]];
+  const complete = stars[step];
+  useEffect(() => { lastRoute[variety] = route; }, [variety, route]);
   useEffect(() => root.current?.focus({ preventScroll: true }), [step, result]);
 
   function leave() {
@@ -83,17 +90,17 @@ export function AppleLesson({ variety, close, finish }: {
   });
   function next() {
     soundManager.playButtonClick();
-    if (step + 1 < jobs.length) {
+    if (step + 1 < route.length) {
       setStep(step + 1);
-      setMisses(0);
-      setMessage(opening(jobs[step + 1].id, variety));
+      misses.current = 0;
+      setMessage(opening(route[step + 1], variety));
       return;
     }
-    const final = grade(stars as Record<Job, number>);
+    const final = grade(stars);
     setResult({ grade: final, coins: finish(variety, final) });
     soundManager.playLevelUp();
   }
-  const advice = result && weakest(stars as Record<Job, number>);
+  const advice = result && weakest(route, stars);
   return (
     <section ref={root} tabIndex={-1} className="school h-full flex flex-col outline-none" aria-label="りんごづくり教室">
       <header className="shrink-0 flex items-center gap-2 bg-emerald-800 pl-3 text-white">
@@ -101,10 +108,10 @@ export function AppleLesson({ variety, close, finish }: {
         <h3 className="min-w-0 flex-1 text-sm font-extrabold leading-tight">
           {result ? `${apples[variety].name}の品評会` : <>
             <small className="mr-1 rounded bg-white/20 px-1">{job.season}</small>{job.name}
-            {job.term !== 'もぎとり' && <span className="text-xs">（<ruby>{job.term}<rt className="text-[9px]">{job.reading}</rt></ruby>）</span>}
+            {job.term && <span className="text-xs">（<ruby>{job.term}<rt className="text-[9px]">{job.reading}</rt></ruby>）</span>}
           </>}
         </h3>
-        {!result && <span className="text-xs tabular-nums">{step + 1} / {jobs.length}</span>}
+        {!result && <span className="text-xs tabular-nums">{step + 1} / {route.length}</span>}
         <button type="button" aria-label="教室にもどる" className="grid size-11 place-items-center" onClick={leave}><X /></button>
       </header>
       {result ? (
@@ -131,10 +138,10 @@ export function AppleLesson({ variety, close, finish }: {
       ) : (
         <div className="school-body">
           <div className="school-work" inert={!!complete}>
-            <Work key={job.id} variety={variety} say={setMessage}
-              miss={text => { setMisses(n => n + 1); setMessage(text); soundManager.playWrong(); }}
+            <Work key={route[step]} variety={variety} say={setMessage}
+              miss={text => { misses.current++; setMessage(text); soundManager.playWrong(); }}
               done={text => {
-                setStars(prev => ({ ...prev, [job.id]: starsForMisses(misses) }));
+                setStars(prev => [...prev, starsForMisses(misses.current)]);
                 setMessage(text);
                 // Let the chime of the last right answer ring first.
                 window.setTimeout(() => soundManager.playBugMilestone(), 450);
@@ -146,7 +153,7 @@ export function AppleLesson({ variety, close, finish }: {
               {complete && <p className="text-sm"><Stars n={complete} /> できた！</p>}
               <p role="status">{message}</p>
               {complete && <button type="button" className="farm-action mt-1" onClick={next}>
-                {step + 1 < jobs.length ? `次の仕事へ（${jobs[step + 1].season}）` : '品評会へ！'}
+                {step + 1 < route.length ? `次の仕事へ（${jobInfo(route[step + 1]).season}）` : '品評会へ！'}
               </button>}
             </div>
           </div>

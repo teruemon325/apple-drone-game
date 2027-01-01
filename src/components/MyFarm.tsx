@@ -180,7 +180,7 @@ export function MyFarm({
       className="absolute inset-0 z-40 flex flex-col bg-[#fff9e9] font-bold text-stone-800"
     >
       {lesson ? (
-        <AppleLesson variety={lesson} finish={finishLesson}
+        <AppleLesson variety={lesson} grown={!!school[lesson]} finish={finishLesson}
           close={() => { setLesson(null); soundManager.playButtonClick(); }} />
       ) : editing ? (
         <NameEditor
