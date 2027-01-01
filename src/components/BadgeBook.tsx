@@ -1,9 +1,16 @@
 import { Check, LockKeyhole } from 'lucide-react';
 import type { Badge } from '../missions';
 
+const groups: [string, (b: Badge) => boolean][] = [
+  ['農園ミッション', b => !b.boss && !b.area],
+  ['ボスをたおして集めよう', b => !!b.boss],
+  ['やりこみミッション', b => b.area === 'flight'],
+  ['腕だめし', b => b.area === 'mode'],
+  ['農園と学び', b => b.area === 'farm'],
+];
+
 export function BadgeBook({ badges }: { badges: Badge[] }) {
   const count = badges.filter((b) => b.earned).length;
-  const group = (boss: boolean) => badges.filter((b) => !!b.boss === boss);
   return (
     <section className="text-slate-800">
       <div className="rounded-xl bg-gradient-to-br from-emerald-800 to-teal-700 p-3 text-white shadow-sm">
@@ -22,13 +29,13 @@ export function BadgeBook({ badges }: { badges: Badge[] }) {
             : '何度遊んでも記録は続くよ。コンボは自己ベストに挑戦！'}
         </p>
       </div>
-      {[false, true].map((boss) => (
-        <div key={String(boss)}>
-          <h4 className="text-xs font-extrabold text-emerald-900 mt-3 mb-1.5">
-            {boss ? 'ボスをたおして集めよう' : '農園ミッション'}
+      {groups.map(([name, inGroup]) => (
+        <div key={name}>
+          <h4 className="flex justify-between text-xs font-extrabold text-emerald-900 mt-3 mb-1.5">
+            {name} <span className="tabular-nums">{badges.filter(b => inGroup(b) && b.earned).length} / {badges.filter(inGroup).length}</span>
           </h4>
           <div className="grid gap-2 sm:grid-cols-2">
-            {group(boss).map((b) => (
+            {badges.filter(inGroup).map((b) => (
               <div
                 key={b.title}
                 className={

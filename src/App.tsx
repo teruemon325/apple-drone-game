@@ -48,7 +48,7 @@ import {
   ShopLoadout,
   PermanentUpgrades
 } from './types';
-import { farmMissions, useMissions, type Mission } from './missions';
+import { extraMissions, farmMissions, reachedGoals, useMissions, type Mission } from './missions';
 import { bossNames, bossSprite, drawBoss, pests, goldenApple } from './bossArt';
 import { shuffledQuiz, questions } from './questions';
 import { FlightMenu, TitleFlight, Daily, Sensitivity } from './components/FlightMenu';
@@ -216,6 +216,7 @@ const MISSIONS: Mission[] = [
     icon: bossSprite(stage).src,
     boss: true,
   })),
+  ...extraMissions,
 ];
 
 export default function App({ playerName, initiallyMuted, onSwitch }: {
@@ -382,7 +383,9 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   const bossIntro = useRef(0);
   const [announcingBoss, setAnnouncingBoss] = useState(false);
   const { harvest, collect } = useHarvest();
-  const { record, badges, notice } = useMissions(MISSIONS, isPaused || announcingBoss);
+  const reached = useMemo(() => reachedGoals({ ratings, rushWon, festivals, school, bugBook, decor }),
+    [ratings, rushWon, festivals, school, bugBook, decor]);
+  const { record, badges, notice } = useMissions(MISSIONS, isPaused || announcingBoss, reached);
   const canPause = gameState.status === 'PLAYING' || gameState.status === 'BOSS_BATTLE';
   const [talk, setTalk] = useState<{ text: string; boss?: boolean } | null>(null);
   // Warnings that are spoken at most once in each stage.
@@ -1306,8 +1309,8 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       refs.comboExpiresAt = now + COMBO_WINDOW_MS;
       record('combo', refs.bugCombo);
       if (e.type !== 'BOSS' && !e.isBoss) meet(e.type);
-      if (!e.isBoss) record('bugs');
-      else if (!rush && gameState.stage !== 'KING') record(gameState.stage);
+      record(e.isBoss ? 'bosses' : 'bugs');
+      if (e.isBoss && !rush && gameState.stage !== 'KING') record(gameState.stage);
       dailyTick(e.isBoss?'boss':'bugs');
       const comboMult = getComboMultiplier(refs.bugCombo);
       const killScore = Math.round(e.scoreValue * comboMult);
@@ -3020,6 +3023,21 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
   useEffect(() => canvasRef.current ? watchCanvasSize(canvasRef.current) : undefined, []);
 
+  const powerUp = (prev: Player): Player => {
+    const leveled = prev.weaponLevel < MAX_WEAPON_LEVEL;
+    return {
+      ...prev,
+      weaponLevel: leveled ? prev.weaponLevel + 1 : MAX_WEAPON_LEVEL,
+      weaponExp: 0,
+      overboostLevel: leveled ? prev.overboostLevel : prev.overboostLevel + 1,
+    };
+  };
+  // "Continue" then opens the next stage, not the one just cleared.
+  const homeAfterClear = () => {
+    const next = STAGES[STAGES.indexOf(gameState.stage) + 1];
+    if (next) setCheckpoint(checkpointFor(next, difficulty, false, gameState.continuesLeft, upgrades, powerUp(player)));
+    returnToTitle();
+  };
   const nextStage = () => {
     if (gameState.stage === 'KING') return returnToTitle();
     soundManager.unlock();
@@ -3038,15 +3056,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       entitiesRef.current.enemies = [];
       entitiesRef.current.bullets = [];
       entitiesRef.current.apples = [];
-      setPlayer(prev => {
-        const leveled = prev.weaponLevel < MAX_WEAPON_LEVEL;
-        return {
-          ...prev,
-          weaponLevel: leveled ? prev.weaponLevel + 1 : MAX_WEAPON_LEVEL,
-          weaponExp: 0,
-          overboostLevel: leveled ? prev.overboostLevel : prev.overboostLevel + 1,
-        };
-      });
+      setPlayer(powerUp);
     } else {
       setGameState(prev => ({ ...prev, status: 'ENDING' }));
     }
@@ -3065,7 +3075,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   const remaining = Math.max(0, needed - filledCount);
   const currentBriefing = STAGE_BRIEFING[gameState.stage];
   const currentBossCfg = BOSS_CONFIG[gameState.stage];
-  const nextMission = badges.find(b => !b.earned && !b.boss);
+  const nextMission = badges.find(b => !b.earned && !b.boss && (!b.area || b.area === 'flight'));
   const stageBadge = badges.find(b => b.key === gameState.stage);
   const isSurfaceFinale = gameState.stage === 'FINAL';
   const isGrandFinale = gameState.stage === 'URA_FINAL';
@@ -3082,7 +3092,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
         data-overlay={!canPause || isPaused}
         data-show-sound={(gameState.status === 'START' || isPaused) && !showGuide && !showShop && !menu && !farmOpen}
       >
-        {notice && !showGuide && !isPaused && !announcingBoss && gameState.status !== 'START' && (
+        {notice && !showGuide && !isPaused && !announcingBoss && (
           <motion.div
             key={notice.title}
             role="status"
@@ -3431,7 +3441,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className={`results-screen absolute inset-0 flex flex-col items-center justify-center backdrop-blur-md p-5 sm:p-8 text-center ${
+                className={`results-screen absolute inset-0 flex flex-col items-center justify-center backdrop-blur-md p-3 sm:p-5 text-center ${
                   isSurfaceFinale
                     ? 'bg-gradient-to-b from-indigo-600/95 to-purple-800/95'
                     : isGrandFinale
@@ -3457,7 +3467,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                   )}
                 </p>
 
-                <div className="bg-white rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 w-full max-w-[290px] sm:max-w-xs shadow-xl border border-amber-200 max-h-[62%] overflow-y-auto">
+                <div className="bg-white rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 w-full max-w-[290px] sm:max-w-xs shadow-xl border border-amber-200 max-h-[max(96px,calc(100%-275px))]! overflow-y-auto">
                   <div className="text-[11px] sm:text-xs font-bold text-zinc-500">スコア</div>
                   <div className="text-2xl sm:text-4xl font-extrabold text-orange-600 tabular-nums leading-tight">
                     {player.score.toLocaleString()}
@@ -3512,19 +3522,6 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                 )}
 
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  {!isKing && <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.unlock();
-                      soundManager.playButtonClick();
-                      setShowShop(true);
-                    }}
-                    className="px-5 py-2.5 sm:py-3 rounded-full bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-white font-extrabold text-sm sm:text-base shadow-lg flex items-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
-                  >
-                    <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                    農園ショップ <Coin />{fruitBank}
-                  </button>}
-
                   <button
                     type="button"
                     onClick={nextStage}
@@ -3539,6 +3536,25 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                       <Play className="w-5 h-5 fill-current" />
                     </span>
                   </button>
+                </div>
+                <div className="mt-2.5 grid w-full max-w-xs grid-cols-2 gap-2">
+                  {!isKing && <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.unlock();
+                      soundManager.playButtonClick();
+                      setShowShop(true);
+                    }}
+                    className="min-h-11 px-1 rounded-full bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-white font-extrabold text-[13px] justify-center shadow-lg flex items-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
+                  >
+                    ショップ <Coin />{fruitBank}
+                  </button>}
+                  {!isKing && !isGrandFinale && (
+                    <button type="button" onClick={homeAfterClear}
+                      className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full border-2 border-white/80 px-1 text-[13px] font-extrabold text-white active:scale-95">
+                      <Home size={16} />タイトルに戻る
+                    </button>
+                  )}
                 </div>
               </motion.div>
             )}

@@ -64,7 +64,8 @@ export function farmTitles(
   const value = (key: Badge['key']) =>
     Math.max(0, ...badges.filter((b) => b.key === key).map((b) => b.progress));
   const bosses = badges.filter((b) => b.boss).map((b) => b.key as GameStage);
-  const won = badges.filter((b) => b.earned);
+  // Badges added later must not take this title away from anyone.
+  const won = badges.filter((b) => b.earned && !b.area);
   const title = (id: string, name: string, reading: string, task: string, count: number, goal: number) => ({
     id,
     name,
@@ -89,7 +90,7 @@ export function farmTitles(
     ),
     title('pilot', 'ドローンの達人', 'ドローンのたつじん', '通常ステージ全8面をクリア', won.filter((b) => b.boss).length, 8),
     title('rush', '連戦覇者', 'れんせんはしゃ', 'ボスラッシュを制覇', Number(rush), 1),
-    title('hero', '農園の守護神', 'のうえんのしゅごしん', '全16個のバッジを獲得', won.length, 16),
+    title('hero', '農園の守護神', 'のうえんのしゅごしん', '農園ミッションとボスの、16個のバッジを獲得', won.length, 16),
     title(
       'legend',
       '伝説の農園守り', 'でんせつののうえんまもり',
