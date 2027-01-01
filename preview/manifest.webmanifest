@@ -1,0 +1,13 @@
+{
+  "name": "りんご畑へドローン出動！",
+  "short_name": "りんご畑へ出動",
+  "lang": "ja",
+  "start_url": "./",
+  "display": "browser",
+  "background_color": "#bae6fd",
+  "theme_color": "#047857",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
