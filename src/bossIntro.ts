@@ -1,7 +1,7 @@
 import { drawBoss } from './bossArt';
 import { FIELD_HEIGHT, FIELD_WIDTH } from './renderScale';
 import type { GameStage } from './types';
-export const BOSS_INTRO_MS = 1600;
+export const BOSS_INTRO_MS = 2400;
 
 export function drawBossIntro(
   c: CanvasRenderingContext2D,
@@ -10,6 +10,7 @@ export function drawBossIntro(
   stage: GameStage,
   color: string,
   reduced: boolean,
+  line: string,
 ) {
   const t = 1 - remaining / BOSS_INTRO_MS;
   const fade = Math.min(1, t * 7, (1 - t) * 7);
@@ -62,5 +63,16 @@ export function drawBossIntro(
   c.font = '900 44px sans-serif';
   c.fillStyle = '#fff';
   c.fillText(name, 58, 22, 382);
+  c.rotate(0.055);
+  c.fillStyle = '#fff';
+  c.beginPath();
+  c.roundRect(-270, 132, 540, 68, 24);
+  c.moveTo(-170, 134);
+  c.lineTo(-190, 108);
+  c.lineTo(-130, 134);
+  c.fill();
+  c.font = '900 28px "M PLUS Rounded 1c", sans-serif';
+  c.fillStyle = '#1e1b4b';
+  c.fillText(line, 0, 167, 500);
   c.restore();
 }

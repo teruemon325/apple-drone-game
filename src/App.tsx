@@ -52,6 +52,10 @@ import { farmMissions, useMissions, type Mission } from './missions';
 import { bossNames, bossSprite, drawBoss, pests, goldenApple } from './bossArt';
 import { shuffledQuiz, questions } from './questions';
 import { FlightMenu, TitleFlight, Daily, Sensitivity } from './components/FlightMenu';
+import { PINCH, story } from './story';
+import { finishApple, validSchool, type Grade, type SchoolRecord } from './school';
+import type { AppleVariety } from './types';
+import terubo from './assets/characters/terubo.webp';
 import { useDaily, useRatings, useSaved } from './progress';
 import {
   initialContinues, recovery, hitDamage, shotInterval, inHazard, crossStrike, modes,
@@ -269,6 +273,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
   const [farmName, setFarmName] = useSaved('orchard_farm_name_v1', '', validFarmName);
   const [farmOpen, setFarmOpen] = useState(false);
+  const [school, setSchool] = useSaved<SchoolRecord>('orchard_school_v1', {}, validSchool);
   const [selectedTitle, setSelectedTitle] = useSaved('orchard_title_v1', 'farmer', v => typeof v === 'string');
   const [seenTitles, setSeenTitles] = useSaved<string[]>('orchard_seen_titles_v1', ['farmer'], Array.isArray);
   const [rushWon, setRushWon] = useSaved('orchard_rush_win_v1', false, v => typeof v === 'boolean');
@@ -364,6 +369,24 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   const { harvest, collect } = useHarvest();
   const { record, badges, notice } = useMissions(MISSIONS, isPaused || announcingBoss);
   const canPause = gameState.status === 'PLAYING' || gameState.status === 'BOSS_BATTLE';
+  const [talk, setTalk] = useState<{ text: string; boss?: boolean } | null>(null);
+  // Warnings that are spoken at most once in each stage.
+  const spoken = useRef({ pinch: false, rage: false });
+  useEffect(() => {
+    if (!talk || isPaused) return;
+    const timer = window.setTimeout(() => setTalk(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [talk, isPaused]);
+  useEffect(() => {
+    if (!canPause) setTalk(null);
+  }, [canPause]);
+  useEffect(() => {
+    spoken.current = { pinch: false, rage: false };
+    if (gameState.status === 'PLAYING' && !rush) setTalk({ text: story[gameState.stage].start });
+  }, [gameState.status, gameState.stage, rush]);
+  useEffect(() => {
+    if (gameState.status === 'BOSS_BATTLE') setTalk(announcingBoss ? null : { text: story[gameState.stage].tip });
+  }, [announcingBoss, gameState.status, gameState.stage]);
 
   useEffect(() => {
     isPausedRef.current = isPaused;
@@ -436,6 +459,12 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     () => titles.filter(t => t.earned && !seenTitles.includes(t.id)).map(t => t.id),
     [titles, seenTitles],
   );
+  function finishLesson(id: AppleVariety, result: Grade) {
+    const next = finishApple(school, id, result);
+    setSchool(next.record);
+    earnFruit(next.coins);
+    return next.coins;
+  }
   function advanceFarm() {
     if (!growFarm(farmLevel, fruitBank)) return;
     setFarm(prev => prev.level === farmLevel ? growFarm(prev.level, prev.balance) ?? prev : prev);
@@ -730,6 +759,12 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     bugsDefeated: 0,
     stageBugsDefeated: 0,
   });
+  const inDanger = canPause && player.health > 0 && player.health <= player.maxHealth * 0.3;
+  useEffect(() => {
+    if (!inDanger || spoken.current.pinch) return;
+    spoken.current.pinch = true;
+    setTalk({ text: PINCH });
+  }, [inDanger]);
 
   // Game objects refs for the loop
   const entitiesRef = useRef<{
@@ -1398,7 +1433,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
         level: next + 1,
         stageProgress: 100,
       }));
-    }, 1300);
+    }, rush ? 1300 : 2600);
     return () => window.clearTimeout(timer);
   }, [gameState.status, gameState.stage, rush, setPlayer]);
 
@@ -1626,6 +1661,10 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     };
     const attack = special.current;
     const boss = gameState.status === 'BOSS_BATTLE' ? refs.enemies.find(e => e.isBoss) : undefined;
+    if (boss && boss.health > 0 && boss.health <= boss.maxHealth / 2 && !spoken.current.rage) {
+      spoken.current.rage = true;
+      setTalk({ text: story[gameState.stage].rage, boss: true });
+    }
     const hard = difficulty === 'hard';
     if (boss) {
       const perSecond = boss.maxHealth / mode.pressure;
@@ -2895,7 +2934,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
       ctx.restore();
       if (bossIntro.current > 0) {
         drawBossIntro(ctx, bossIntro.current, drawBossCfg.name, gameState.stage,
-          drawBossCfg.accentColor, reducedMotion.matches);
+          drawBossCfg.accentColor, reducedMotion.matches, story[gameState.stage].boss);
       }
     };
 
@@ -2972,10 +3011,16 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
             role="status"
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="badge-notice pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full border-2 border-amber-300 bg-indigo-950 px-3 py-1 text-xs font-bold text-white shadow-lg"
+            className="badge-notice w-max pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full border-2 border-amber-300 bg-indigo-950 px-3 py-1 text-xs font-bold text-white shadow-lg"
           >
             <span className="text-amber-300">バッジ獲得！</span> {notice.boss ? <img className="inline size-5" src={notice.icon} alt="" /> : notice.icon} {notice.title}
           </motion.div>
+        )}
+        {talk && canPause && !isPaused && !(notice && !announcingBoss) && (
+          <div className="talk-strip" data-boss={!!talk.boss} role="status">
+            <img src={talk.boss ? bossSprite(gameState.stage).src : terubo} alt={talk.boss ? currentBossCfg.name : 'テルボ'} />
+            <span>{talk.text}</span>
+          </div>
         )}
         {/* Dedicated Top Bar: Stage (春 etc.), Apple Count & Score (plenty of room so stage name never clips!) */}
         <div className="scoreboard w-full bg-white border-b-2 border-emerald-100 px-3 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2">
@@ -3265,6 +3310,10 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                <p className="relative text-3xl drop-shadow-lg">{rush?'撃破！ '+gameState.level+' / 8':'ステージクリア！'}</p>
                {!rush && <p className="relative text-yellow-300 text-4xl">{'★'.repeat(stars)}{'☆'.repeat(3-stars)}</p>}
                <p className="relative text-sm mt-2">{rush?(isGrandFinale?'全ボス撃破！':'元気＋18 ・ 次のボスへ！'):isKing?'虫キングの逆襲を食い止めた！':mastered && isGrandFinale?'隠しステージ「虫キングの逆襲」解放！':mastered?'全8面達成！ オーロラ機を使えるよ！':currentBossCfg.name+' をたおした！'}</p>
+               {!rush && <div className="relative mt-3 w-[88%] max-w-sm space-y-2 text-sm">
+                 <p className="flex items-center gap-2 rounded-2xl bg-indigo-950/90 p-2"><img src={bossSprite(gameState.stage).src} alt={currentBossCfg.name} className="size-10 shrink-0 object-contain"/>{story[gameState.stage].defeat}</p>
+                 <p className="flex items-center gap-2 rounded-2xl bg-white p-2 text-emerald-900 [text-shadow:none]"><img src={terubo} alt="テルボ" className="size-10 shrink-0"/>{story[gameState.stage].cheer}</p>
+               </div>}
              </div>
             )}
             {gameState.status==='RUSH_CLEAR' && (
@@ -3540,7 +3589,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
             onStart={chooseStage} close={()=>setMenu(false)} daily={daily} />}
           {farmOpen && gameState.status === 'START' && (
             <MyFarm name={farmName} rename={setFarmName} level={farmLevel} balance={fruitBank} titles={titles} active={activeTitle.id}
-              unread={unread} grow={advanceFarm}
+              unread={unread} grow={advanceFarm} school={school} finishLesson={finishLesson}
               markSeen={() => setSeenTitles(titles.filter(t => t.earned).map(t => t.id))}
               equip={id => { setSelectedTitle(id); soundManager.playButtonClick(); }}
               close={() => { setFarmOpen(false); soundManager.playButtonClick(); }}

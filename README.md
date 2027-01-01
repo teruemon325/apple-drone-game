@@ -30,3 +30,7 @@ npm run build -- --base=./
 ## 記録のバックアップ
 
 ユーザー選択の歯車から「記録をファイルに保存」を選ぶと、記録をファイルに残せます。「ファイルから記録を戻す」で読み込むと、新しいユーザーとして追加されます。今ある記録は上書きされません。
+
+## テルボのりんごづくり教室
+
+自分の農園の「りんご教室」で、りんご農家の1年を6つの仕事で体験できます。仕事の内容は `src/school.ts`、画面は `src/components/SchoolJobs.tsx`、参考資料は [docs/apple-school-sources.md](docs/apple-school-sources.md) にあります。
