@@ -1,4 +1,7 @@
-import React, { useState } from 'react';
+import { Coin } from './Coin';
+import type { Difficulty } from '../balance';
+import { drawDrone } from '../droneArt';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   ShoppingBag,
@@ -65,7 +68,7 @@ export const DRONE_CATALOG: DroneSpec[] = [
     name: 'マグネット機',
     cost: 55,
     emoji: '🧲',
-    perk: '緑＆ライムのU字アーム型！最初から「じしゃく」＆果物スコア1.2倍',
+    perk: '上の緑の半円でアイテムを引き寄せるじしゃくを内蔵。アイテムスコア1.2倍！',
     accentBg: 'bg-emerald-50',
     accentBorder: 'border-emerald-300',
   },
@@ -78,68 +81,37 @@ export const DRONE_CATALOG: DroneSpec[] = [
     accentBg: 'bg-indigo-50',
     accentBorder: 'border-indigo-300',
   },
+  {
+    id: 'BLAZE', name: 'ブレイズ機', cost: 65, emoji: '🔥',
+    perk: '炎のオレンジ機！ショットの攻撃力が1.2倍になるよ。',
+    accentBg: 'bg-orange-50', accentBorder: 'border-orange-300',
+  },
+  {
+    id: 'BLOOM', name: 'ブルーム機', cost: 75, emoji: '🌸',
+    perk: '花びらのピンク機！どのアイテムでも元気がさらに4回復するよ。',
+    accentBg: 'bg-pink-50', accentBorder: 'border-pink-300',
+  },
+  {
+    id:'AURORA',name:'オーロラ機',cost:0,emoji:'🌌',
+    perk:'全8面クリア記念の6枚羽！アイテムの得点が1.25倍になるよ。',
+    accentBg:'bg-cyan-50',accentBorder:'border-cyan-400',
+  },
 ];
 
-const DronePreviewSvg: React.FC<{ id: DroneId }> = ({ id }) => {
-  if (id === 'SPEEDSTER') {
-    return (
-      <svg viewBox="0 0 64 64" className="w-9 h-9" aria-hidden="true">
-        <circle cx="14" cy="20" r="7" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="5 3" />
-        <circle cx="50" cy="20" r="7" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="5 3" />
-        <circle cx="16" cy="48" r="6" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="5 3" />
-        <circle cx="48" cy="48" r="6" fill="none" stroke="#38bdf8" strokeWidth="2.5" strokeDasharray="5 3" />
-        <polygon points="32,8 54,44 38,40 32,52 26,40 10,44" fill="#2563eb" stroke="#1e3a8a" strokeWidth="2" />
-        <polygon points="32,12 46,38 32,34 18,38" fill="#60a5fa" opacity="0.5" />
-        <path d="M22 36 L32 20 L42 36" fill="none" stroke="#facc15" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        <polygon points="32,18 37,30 27,30" fill="#fde047" />
-      </svg>
-    );
-  }
-  if (id === 'MAGNET') {
-    return (
-      <svg viewBox="0 0 64 64" className="w-9 h-9" aria-hidden="true">
-        <circle cx="12" cy="18" r="7" fill="none" stroke="#a3e635" strokeWidth="2.5" strokeDasharray="5 3" />
-        <circle cx="52" cy="18" r="7" fill="none" stroke="#a3e635" strokeWidth="2.5" strokeDasharray="5 3" />
-        <circle cx="14" cy="48" r="7" fill="none" stroke="#a3e635" strokeWidth="2.5" strokeDasharray="5 3" />
-        <circle cx="50" cy="48" r="7" fill="none" stroke="#a3e635" strokeWidth="2.5" strokeDasharray="5 3" />
-        <path d="M18 18 L18 34 C18 46 46 46 46 34 L46 18 L39 18 L39 33 C39 39 25 39 25 33 L25 18 Z" fill="#10b981" stroke="#065f46" strokeWidth="2" />
-        <rect x="17" y="13" width="9" height="6" rx="1.5" fill="#ef4444" />
-        <rect x="38" y="13" width="9" height="6" rx="1.5" fill="#3b82f6" />
-        <circle cx="32" cy="34" r="7" fill="#065f46" stroke="#a3e635" strokeWidth="2" />
-        <circle cx="32" cy="34" r="3.5" fill="#bef264" />
-      </svg>
-    );
-  }
-  if (id === 'GUARD') {
-    return (
-      <svg viewBox="0 0 64 64" className="w-9 h-9" aria-hidden="true">
-        <circle cx="13" cy="17" r="7" fill="#e0e7ff" stroke="#f59e0b" strokeWidth="2.5" />
-        <circle cx="51" cy="17" r="7" fill="#e0e7ff" stroke="#f59e0b" strokeWidth="2.5" />
-        <circle cx="13" cy="47" r="7" fill="#e0e7ff" stroke="#f59e0b" strokeWidth="2.5" />
-        <circle cx="51" cy="47" r="7" fill="#e0e7ff" stroke="#f59e0b" strokeWidth="2.5" />
-        <polygon points="32,10 50,20 47,46 32,54 17,46 14,20" fill="#4f46e5" stroke="#fbbf24" strokeWidth="2.8" />
-        <polygon points="24,18 28,12 32,17 36,12 40,18" fill="#fde047" />
-        <rect x="23" y="23" width="18" height="14" rx="4" fill="#1e1b4b" stroke="#fde047" strokeWidth="2" />
-        <rect x="27" y="26" width="10" height="5" rx="2" fill="#38bdf8" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 64 64" className="w-9 h-9" aria-hidden="true">
-      <circle cx="14" cy="16" r="7" fill="none" stroke="#94a3b8" strokeWidth="2.5" strokeDasharray="5 3" />
-      <circle cx="50" cy="16" r="7" fill="none" stroke="#94a3b8" strokeWidth="2.5" strokeDasharray="5 3" />
-      <circle cx="14" cy="48" r="7" fill="none" stroke="#94a3b8" strokeWidth="2.5" strokeDasharray="5 3" />
-      <circle cx="50" cy="48" r="7" fill="none" stroke="#94a3b8" strokeWidth="2.5" strokeDasharray="5 3" />
-      <line x1="16" y1="18" x2="48" y2="46" stroke="#cbd5e1" strokeWidth="4" strokeLinecap="round" />
-      <line x1="48" y1="18" x2="16" y2="46" stroke="#cbd5e1" strokeWidth="4" strokeLinecap="round" />
-      <rect x="17" y="19" width="30" height="26" rx="8" fill="#ef4444" stroke="#ffffff" strokeWidth="2.5" />
-      <rect x="24" y="24" width="16" height="12" rx="4" fill="#0f172a" />
-      <rect x="27" y="26" width="10" height="4" rx="2" fill="#38bdf8" />
-    </svg>
-  );
+const DronePreview: React.FC<{ id: DroneId }> = ({ id }) => {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const ctx = canvas.current?.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(2, 0, 0, 2, 84, 84);
+    ctx.clearRect(-42, -42, 84, 84);
+    drawDrone(ctx, id, 0, 1);
+  }, [id]);
+  return <canvas ref={canvas} width={168} height={168} aria-hidden="true" />;
 };
 
 interface OrchardShopProps {
+  difficulty: Difficulty;
   fruitBank: number;
   loadout: ShopLoadout;
   upgrades: PermanentUpgrades;
@@ -157,6 +129,7 @@ interface OrchardShopProps {
 
 export const OrchardShop: React.FC<OrchardShopProps> = ({
   fruitBank,
+  difficulty,
   loadout,
   upgrades,
   continuesLeft,
@@ -185,7 +158,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
       : null;
 
   const canBuyContinue =
-    context === 'STAGE_INTRO' || context === 'STAGE_CLEAR' || context === 'GAMEOVER';
+    difficulty !== 'hard' && (context === 'STAGE_INTRO' || context === 'STAGE_CLEAR' || context === 'GAMEOVER');
 
   return (
     <motion.div
@@ -196,18 +169,18 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
       transition={{ duration: 0.2 }}
       className="absolute inset-0 z-40 flex flex-col bg-slate-950/75 backdrop-blur-md p-2.5 sm:p-4"
     >
-      <div className="h-full flex flex-col bg-white rounded-2xl overflow-hidden shadow-2xl border border-white/90 text-left">
+      <div className="farm-shop h-full flex flex-col bg-white rounded-2xl overflow-hidden shadow-2xl border border-white/90 text-left">
         {/* Fixed Top Header */}
         <div className="shrink-0 bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 sm:px-5 py-2.5 sm:py-3 text-white">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <ShoppingBag className="w-5 h-5 shrink-0" />
-              <h2 className="text-base sm:text-xl font-extrabold truncate">
-                わくわくハイテク農園ショップ
+              <h2 className="text-sm sm:text-lg font-extrabold leading-tight">
+                <span className="inline-block">わくわくハイテク農園</span><span className="inline-block">ショップ</span>
               </h2>
             </div>
             <div className="flex items-center gap-1 bg-white/95 text-rose-600 rounded-xl px-2.5 py-1 shadow-sm shrink-0">
-              <span className="text-sm sm:text-base leading-none">🍎</span>
+              <span className="text-sm sm:text-base leading-none"><Coin /></span>
               <span className="text-sm sm:text-base font-extrabold tabular-nums">
                 {fruitBank}
               </span>
@@ -217,14 +190,14 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
 
           <p className="text-[11px] sm:text-xs font-bold text-amber-50 mt-1">
             {context === 'GAMEOVER'
-              ? '負けても果物は残るよ！アイテムで強くなって再挑戦しよう！'
+              ? '負けても農園コインは残るよ！アイテムで強くなって再挑戦しよう！'
               : context === 'STAGE_CLEAR' || context === 'STAGE_INTRO'
-              ? '集めた果物で次のステージのじゅんびをしよう！'
-              : '集めた果物でおたすけアイテムや強いドローンを手に入れよう！'}
+              ? '農園コインで次のステージのじゅんびをしよう！'
+              : '農園コインでおたすけアイテムや強いドローンを手に入れよう！'}
           </p>
 
           {/* Clean Segmented Tabs */}
-          <div className="grid grid-cols-2 gap-1.5 mt-2.5 p-1 bg-black/15 rounded-xl">
+          <div className="shop-tabs grid grid-cols-2 gap-1.5 mt-2.5 p-1 bg-black/15 rounded-xl">
             <button
               type="button"
               onClick={() => setTab('ITEMS')}
@@ -263,6 +236,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
             <>
               <p className="text-[11px] font-bold text-zinc-500">
                 今回の冒険で使えるアイテムだよ！（全滅すると装備はリセット）
+                {difficulty === 'hard' && <span className="block text-rose-700">むずかしい ・ 復活は1回。ハートの買い足しはできないよ。</span>}
               </p>
 
               {/* Shield */}
@@ -281,7 +255,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                       </span>
                     </div>
                     <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
-                      敵のたまや体当たりを2回まで防ぎ、コンボも守るよ！
+                      {difficulty === 'hard' ? 'たまや体当たりを防ぐよ。赤い帯は1枚でダメージ半減！' : '敵のたまや体当たりを2回まで防ぎ、コンボも守るよ！'}
                     </p>
                   </div>
                 </div>
@@ -299,7 +273,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                 >
                   {loadout.shieldCharges >= MAX_SHIELD_CHARGES
                     ? 'MAX'
-                    : `🍎 ${SHOP_ITEM_COSTS.SHIELD}`}
+                    : <><Coin /> {SHOP_ITEM_COSTS.SHIELD}</>}
                 </button>
               </div>
 
@@ -312,7 +286,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span className="text-xs sm:text-sm font-extrabold text-zinc-900">
-                        フルーツじしゃく
+                        アイテムじしゃく
                       </span>
                       {magnetOwned && (
                         <span className="text-[10px] sm:text-xs font-extrabold text-emerald-700">
@@ -321,7 +295,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                       )}
                     </div>
                     <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
-                      りんごやももが自動で吸い寄せられるよ！
+                      機体の上の緑の半円で、落ちてくるアイテムを横に引き寄せるよ。難しいほど範囲は狭いよ！
                     </p>
                   </div>
                 </div>
@@ -330,11 +304,11 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                   disabled={fruitBank < SHOP_ITEM_COSTS.MAGNET || magnetOwned}
                   onClick={() => {
                     onBuyMagnet();
-                    showFeedback('フルーツじしゃくを装備したよ！');
+                    showFeedback('アイテムじしゃくを装備したよ！');
                   }}
                   className="shrink-0 px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed bg-orange-500 hover:bg-orange-600 text-white shadow-sm active:scale-95 tabular-nums"
                 >
-                  {magnetOwned ? 'OK' : `🍎 ${SHOP_ITEM_COSTS.MAGNET}`}
+                  {magnetOwned ? 'OK' : <><Coin /> {SHOP_ITEM_COSTS.MAGNET}</>}
                 </button>
               </div>
 
@@ -354,7 +328,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                       </span>
                     </div>
                     <p className="text-[10px] sm:text-xs font-bold text-zinc-600 leading-snug">
-                      ボタン（またはSpace）で敵のたまを消して大ダメージ！
+                      {difficulty === 'hard' ? '敵のたまを消して0.5秒間無敵！ ボスには最大HPの4％まで。' : '敵のたまを消すよ。ボスには最大HPの10％まで、最大180ダメージ！'}
                     </p>
                   </div>
                 </div>
@@ -367,7 +341,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                   }}
                   className="shrink-0 px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed bg-orange-500 hover:bg-orange-600 text-white shadow-sm active:scale-95 tabular-nums"
                 >
-                  {loadout.bombs >= MAX_BOMBS ? 'MAX' : `🍎 ${SHOP_ITEM_COSTS.BOMB}`}
+                  {loadout.bombs >= MAX_BOMBS ? 'MAX' : <><Coin /> {SHOP_ITEM_COSTS.BOMB}</>}
                 </button>
               </div>
 
@@ -405,7 +379,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                 >
                   {loadout.miniDrones >= MAX_MINI_DRONES
                     ? 'MAX'
-                    : `🍎 ${SHOP_ITEM_COSTS.MINI_DRONE}`}
+                    : <><Coin /> {SHOP_ITEM_COSTS.MINI_DRONE}</>}
                 </button>
               </div>
 
@@ -444,7 +418,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                   >
                     {continuesLeft >= MAX_CONTINUES_CAP
                       ? 'MAX'
-                      : `🍎 ${SHOP_ITEM_COSTS.CONTINUE}`}
+                      : <><Coin /> {SHOP_ITEM_COSTS.CONTINUE}</>}
                   </button>
                 </div>
               )}
@@ -484,7 +458,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                   }}
                   className="shrink-0 px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed bg-amber-500 hover:bg-amber-600 text-white shadow-sm active:scale-95 tabular-nums"
                 >
-                  {nextStartPowerCost === null ? 'MAX' : `🍎 ${nextStartPowerCost}`}
+                  {nextStartPowerCost === null ? 'MAX' : <><Coin /> {nextStartPowerCost}</>}
                 </button>
               </div>
 
@@ -504,8 +478,8 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-11 h-11 rounded-xl bg-slate-900/90 border border-slate-700 flex items-center justify-center shrink-0 shadow-inner">
-                          <DronePreviewSvg id={drone.id} />
+                        <div className="w-14 h-14 rounded-xl bg-slate-900/90 border border-slate-700 flex items-center justify-center shrink-0 shadow-inner">
+                          <DronePreview id={drone.id} />
                         </div>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
@@ -524,7 +498,9 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                         </div>
                       </div>
 
-                      {unlocked ? (
+                      {drone.id === 'AURORA' && !unlocked ? (
+                        <span className="text-[10px] font-bold text-indigo-800 shrink-0">🔒 全8面クリア</span>
+                      ) : unlocked ? (
                         <button
                           type="button"
                           disabled={selected}
@@ -556,7 +532,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
                           }}
                           className="shrink-0 px-3 py-1.5 rounded-xl font-extrabold text-xs sm:text-sm whitespace-nowrap transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm active:scale-95 flex items-center gap-1 tabular-nums"
                         >
-                          <Lock className="w-3 h-3 shrink-0" /> 🍎 {drone.cost}
+                          <Lock className="w-3 h-3 shrink-0" /> <Coin /> {drone.cost}
                         </button>
                       )}
                     </div>
@@ -570,7 +546,7 @@ export const OrchardShop: React.FC<OrchardShopProps> = ({
         {/* Fixed Bottom Footer */}
         <div className="shrink-0 px-3.5 sm:px-5 py-2.5 bg-white border-t border-zinc-200 flex items-center justify-between gap-2">
           <span className="text-[11px] sm:text-xs font-bold text-zinc-500">
-            果物14こでフィーバー・虫15匹ごとに🍎+3！
+            アイテム14こでフィーバー・敵15体ごとに<Coin />+3！
           </span>
           <button
             type="button"

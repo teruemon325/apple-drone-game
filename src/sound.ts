@@ -1,14 +1,17 @@
 import { AppleType, GameStage } from './types';
+import openingUrl from './assets/audio/orchard-opening.mp3';
 
-export type BgmTrack = GameStage | 'BOSS' | 'URA_BOSS' | 'ENDING';
+// 「りんご畑の朝のフライト」: two 8-bar arrangements at 120 BPM.
+const openingOffsets = { LOBBY: 0, TITLE: 16 } as const;
+type OpeningSection = keyof typeof openingOffsets;
+
+export type BgmTrack = Exclude<GameStage, 'KING'> | 'BOSS' | 'URA_BOSS' | 'ENDING';
 
 interface NoteStep {
   lead?: number; // MIDI note number
   bass?: number; // MIDI note number
   leadDuration?: number; // in steps
 }
-
-const MUTED_STORAGE_KEY = 'apple_catch_muted';
 
 function midiToFreq(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -545,6 +548,8 @@ class SoundManager {
 
   private muted: boolean = false;
   private currentTrack: BgmTrack | null = null;
+  private openingBuffer: Promise<AudioBuffer> | null = null;
+  private opening: { section: OpeningSection; source: AudioBufferSourceNode; gain: GainNode } | null = null;
   private bgmPaused: boolean = false;
   private schedulerTimer: number | null = null;
   private nextNoteTime: number = 0;
@@ -553,13 +558,6 @@ class SoundManager {
   private isPageHidden: boolean = false;
 
   constructor() {
-    try {
-      const saved = localStorage.getItem(MUTED_STORAGE_KEY);
-      this.muted = saved === 'true';
-    } catch {
-      this.muted = false;
-    }
-
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', this.handleVisibilityChange);
     }
@@ -607,7 +605,7 @@ class SoundManager {
       this.noiseBuffer = buffer;
     }
 
-    if (this.ctx.state === 'suspended' && !this.isPageHidden) {
+    if (this.ctx.state !== 'running' && !this.isPageHidden) {
       this.ctx.resume().catch(() => {});
     }
 
@@ -618,18 +616,8 @@ class SoundManager {
     this.ensureContext();
   }
 
-  public isMuted(): boolean {
-    return this.muted;
-  }
-
   public setMuted(mute: boolean) {
     this.muted = mute;
-    try {
-      localStorage.setItem(MUTED_STORAGE_KEY, String(mute));
-    } catch {
-      // Ignore storage errors
-    }
-
     if (this.ctx && this.masterGain) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
@@ -648,6 +636,40 @@ class SoundManager {
       this.playButtonClick();
     }
     return next;
+  }
+
+  public async startOpening(section: OpeningSection) {
+    if (this.opening?.section === section) return;
+    this.stopBgm();
+    const ctx = this.ensureContext();
+    if (!ctx || !this.bgmGain) return;
+
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    this.opening = { section, source, gain };
+    try {
+      this.openingBuffer ??= fetch(openingUrl).then(async response => {
+        if (!response.ok) throw new Error('Opening music: ' + response.status);
+        return ctx.decodeAudioData(await response.arrayBuffer());
+      });
+      const buffer = await this.openingBuffer;
+      // Decoding can finish after the player has already taken off.
+      if (this.opening?.source !== source) return;
+      source.buffer = buffer;
+      source.loop = true;
+      source.loopStart = openingOffsets[section];
+      source.loopEnd = source.loopStart + 16;
+      source.connect(gain);
+      gain.connect(this.bgmGain);
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.3, now + 0.06);
+      source.start(now, source.loopStart);
+    } catch (error) {
+      this.openingBuffer = null;
+      if (this.opening?.source === source) this.opening = null;
+      console.warn('オープニング曲を再生できませんでした', error);
+    }
   }
 
   public startBgm(track: BgmTrack) {
@@ -697,6 +719,16 @@ class SoundManager {
   }
 
   public stopBgm() {
+    if (this.opening) {
+      const { source, gain } = this.opening;
+      this.opening = null;
+      if (source.buffer) {
+        const now = source.context.currentTime;
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0, now, 0.018);
+        source.stop(now + 0.1);
+      }
+    }
     if (this.schedulerTimer !== null) {
       clearInterval(this.schedulerTimer);
       this.schedulerTimer = null;
@@ -965,7 +997,7 @@ class SoundManager {
 
     const now = ctx.currentTime;
 
-    if (type === 'FUJI') {
+    if (type !== 'PEACH' && type !== 'ORIN') {
       // Warm healing chime
       const notes = [72, 79, 84]; // C5 G5 C6
       notes.forEach((m, i) => {

@@ -1,4 +1,13 @@
+import { Coin } from './Coin';
+import { questions } from '../questions';
+import type { Difficulty } from '../balance';
+import { QUIZ_REWARD } from './StageQuiz';
+import terubo from '../assets/characters/terubo.webp';
+import { FarmBook } from './FarmBook';
+import type { Harvest } from '../apples';
 import React, { useState } from 'react';
+import type { Badge } from '../missions';
+import { BadgeBook } from './BadgeBook';
 import { motion } from 'motion/react';
 import {
   BookOpen,
@@ -9,6 +18,8 @@ import {
   Gamepad2,
   ShoppingBag,
   Award,
+  Medal,
+  Apple,
 } from 'lucide-react';
 import {
   PILOT_RANKS,
@@ -18,19 +29,27 @@ import {
 } from '../ranks';
 
 interface GameGuideProps {
+  difficulty: Difficulty;
+  badges: Badge[];
+  harvest: Harvest;
+  initialTab: 'HOWTO' | 'BADGES';
   totalScore: number;
   highScore: number;
   onClose: () => void;
 }
 
-type GuideTab = 'HOWTO' | 'SCORE' | 'RANK';
+type GuideTab = 'HOWTO' | 'SCORE' | 'RANK' | 'BADGES' | 'APPLES';
 
 export const GameGuide: React.FC<GameGuideProps> = ({
+  badges,
+  difficulty,
+  harvest,
+  initialTab,
   totalScore,
   highScore,
   onClose,
 }) => {
-  const [tab, setTab] = useState<GuideTab>('HOWTO');
+  const [tab, setTab] = useState<GuideTab>(initialTab);
 
   const currentRank = getPilotRank(totalScore);
   const nextRank = getNextPilotRank(totalScore);
@@ -48,78 +67,79 @@ export const GameGuide: React.FC<GameGuideProps> = ({
       <div className="h-full flex flex-col bg-white rounded-2xl overflow-hidden shadow-2xl border border-white/90 text-left">
         {/* Fixed Top Header */}
         <div className="shrink-0 bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 sm:px-5 py-2.5 sm:py-3 text-white">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <div className="flex items-center gap-1.5 min-w-0">
               <BookOpen className="w-5 h-5 shrink-0" />
               <h2 className="text-base sm:text-xl font-extrabold truncate">
-                ゲームの説明
+                {tab === 'BADGES' ? '実績バッジ' : tab === 'APPLES' ? '農園図鑑' : 'ゲームの説明'}
               </h2>
             </div>
             <span className="text-[11px] sm:text-xs font-extrabold bg-white/20 px-2.5 py-1 rounded-xl shrink-0">
               りんご畑へドローン出動！
             </span>
           </div>
-          <p className="text-[11px] sm:text-xs font-bold text-emerald-50 mt-0.5">
-            あそびかた・フィーバー・スコア・パイロットランクが見られるよ！
-          </p>
         </div>
-
-        {/* 3-Tab Switcher */}
-        <div className="shrink-0 grid grid-cols-3 gap-1.5 px-3 sm:px-4 pt-2.5 pb-1.5 bg-emerald-50/70 border-b border-emerald-100">
-          <button
-            type="button"
-            onClick={() => setTab('HOWTO')}
-            className={`py-1.5 px-2 rounded-xl font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1 transition cursor-pointer ${
-              tab === 'HOWTO'
-                ? 'bg-emerald-600 text-white shadow-sm'
-                : 'bg-white text-zinc-600 hover:bg-emerald-100/60 border border-emerald-200/70'
-            }`}
-          >
-            <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
-            <span>あそびかた</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTab('SCORE')}
-            className={`py-1.5 px-2 rounded-xl font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1 transition cursor-pointer ${
-              tab === 'SCORE'
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'bg-white text-zinc-600 hover:bg-amber-50 border border-amber-200/70'
-            }`}
-          >
-            <Trophy className="w-3.5 h-3.5 shrink-0" />
-            <span>スコア・お店</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTab('RANK')}
-            className={`py-1.5 px-2 rounded-xl font-extrabold text-[11px] sm:text-xs flex items-center justify-center gap-1 transition cursor-pointer ${
-              tab === 'RANK'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-white text-zinc-600 hover:bg-indigo-50 border border-indigo-200/70'
-            }`}
-          >
-            <Award className="w-3.5 h-3.5 shrink-0" />
-            <span>ランク一覧</span>
-          </button>
+        <div className="shrink-0 grid grid-cols-5 gap-1 px-1.5 pt-1.5 pb-1 border-b border-emerald-100 bg-emerald-50/70">
+          {([
+            ['HOWTO', '遊び方', Gamepad2],
+            ['APPLES', '図鑑', Apple],
+            ['SCORE', 'スコア', Trophy],
+            ['RANK', 'ランク', Award],
+            ['BADGES', 'バッジ', Medal],
+          ] as const).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+              className={`min-h-11 rounded-lg font-extrabold text-[11px] sm:text-xs flex flex-col items-center justify-center cursor-pointer ${
+                tab === id ? 'bg-emerald-700 text-white shadow-sm' : 'bg-white text-emerald-900 hover:bg-emerald-100'
+              }`}
+            >
+              <Icon size={16} />
+              {label}
+            </button>
+          ))}
         </div>
-
-        {/* Scrollable Content Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3 space-y-2.5">
+        <div key={tab} className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-3 space-y-2.5">
+          {tab === 'APPLES' && <FarmBook harvest={harvest} badges={badges} difficulty={difficulty} />}
+          {tab === 'BADGES' && <BadgeBook badges={badges} />}
           {tab === 'HOWTO' && (
             <>
+              <section className="flex items-center gap-1 rounded-2xl border border-emerald-100 bg-gradient-to-br from-sky-100 to-emerald-50 py-2 pr-2 text-emerald-950">
+                <img src={terubo} alt="テルボ" className="w-[32%] max-w-28 shrink-0" />
+                <div className="text-xs font-bold leading-relaxed">
+                  <h3 className="text-base text-emerald-800">ボクはテルボ！</h3>
+                  <p>わくわくハイテク農園で働く農業支援AIロボットだよ。いっしょにドローンでりんご畑を守ろう！</p>
+                  <p className="mt-1 text-[10px] text-teal-700">テルえもんAIオフィス所属</p>
+                </div>
+              </section>
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1.5 text-slate-800 font-bold">
+                <h3 className="text-amber-900">新しい遊び方</h3>
+                <p>ホーム下の「ステージ選択・設定」で難易度と操作感度を変えられるよ。ボスラッシュはボスだけの8連戦！</p>
+                <p>赤い帯は大技の予告。カウントが0になる前に帯から出よう。ボスへの集中攻撃は少しずつ効きにくくなるよ。よけている間に元に戻るよ。</p>
+                {difficulty === 'hard' && (
+                  <div className="rounded-lg bg-rose-50 p-2 text-rose-950 space-y-1">
+                    <h4>「むずかしい」のルール</h4>
+                    <p>道中も赤い帯に注意！ ボスのHPが半分になると縦のあとに横の帯が来るよ。左右によけたら、次は上下に動こう。</p>
+                    <p>バリアで赤い帯のダメージは半分に。ボムはボスのHPを最大4％減らし、0.5秒間無敵になるよ。</p>
+                    <p>アイテムと強化ボーナスの回復量は半分。復活は冒険全体で1回だけ。ハートの買い足しはできないよ。</p>
+                  </div>
+                )}
+                <button type="button" onClick={()=>setTab('APPLES')} className="min-h-11 px-2 w-full rounded-lg text-white bg-teal-700">農園図鑑を開く（りんご・ボス・農園教室）</button>
+              </div>
               {/* Controls */}
               <div className="bg-sky-50/80 border border-sky-200/80 rounded-xl p-3 space-y-1.5">
                 <h3 className="text-xs sm:text-sm font-extrabold text-sky-800 flex items-center gap-1.5">
                   <span>🚁</span> ドローンの操作（そうさ）
                 </h3>
                 <ul className="space-y-1 text-[11px] sm:text-xs font-bold text-zinc-700 leading-snug">
-                  <li>・うごかす：スマホは指でなぞる ／ PCは矢印キー・WASD</li>
-                  <li>・攻撃：たまは自動でうてるよ！虫やボスに当てよう</li>
-                  <li>・りんごボム：画面下の爆弾ボタン（または Space / B キー）</li>
-                  <li>・一時停止：画面下の一時停止ボタン（または P / Esc キー）</li>
+                  <li>・ゲーム画面のどこをなぞっても、指を動かした分だけドローンが動くよ。</li>
+                  <li>・ドローンが指でかくれないように、少し離れた場所をなぞろう。スマホを横にすると右のパッドでも動かせるよ。</li>
+                  <li>・PCは矢印キーか WASD で移動</li>
+                  <li>・攻撃：たまは自動でうてるよ！敵やボスに当てよう</li>
+                  <li>・りんごボム：爆弾ボタン（または Space / B キー）</li>
+                  <li>・一時停止：一時停止ボタン（または P / Esc キー）</li>
                 </ul>
               </div>
 
@@ -145,57 +165,37 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                   </span>
                 </div>
                 <p className="text-[10px] sm:text-[11px] font-bold text-zinc-600 leading-snug">
-                  減ってきたら 🍎ふじ（赤いりんご）を取って回復しよう！なくなっても2回まで復活できるよ。
+                  減ってきたら 水や修理キット、ふじを取って回復しよう！なくなっても{difficulty === 'hard' ? 1 : 2}回まで復活できるよ。
                 </p>
               </div>
 
               {/* Fruits */}
               <div className="bg-rose-50/75 border border-rose-200/80 rounded-xl p-3 space-y-2">
                 <h3 className="text-xs sm:text-sm font-extrabold text-rose-700 flex items-center gap-1.5">
-                  <span>🍎</span> くだものの効果
+                  <span><Coin /></span> 季節のアイテムと農園コイン
                 </h3>
+                <button type="button" onClick={() => setTab('APPLES')} className="rounded-lg px-2 py-2 bg-rose-600 text-white font-bold text-xs w-full cursor-pointer">
+                  つがる・ジョナゴールド・シナノゴールドも登場！ りんご図鑑を見る
+                </button>
                 <div className="space-y-1.5 text-[11px] sm:text-xs font-bold text-zinc-700">
-                  <div className="flex items-start gap-2 bg-white/85 rounded-lg p-2 border border-rose-100">
-                    <span className="text-lg leading-none shrink-0">🍎</span>
-                    <div>
-                      <div className="text-zinc-900 font-extrabold">ふじ（赤いりんご）</div>
-                      <div className="text-[10px] sm:text-[11px] text-zinc-600">
-                        元気（HP）が回復するよ！スコア +500点
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2 bg-white/85 rounded-lg p-2 border border-lime-200/80">
-                    <span className="text-lg leading-none shrink-0">🍏</span>
-                    <div>
-                      <div className="text-zinc-900 font-extrabold">王林（青いりんご）</div>
-                      <div className="text-[10px] sm:text-[11px] text-zinc-600">
-                        集めるとドローンがパワーアップ！（Lv.1〜Lv.10 MAX）
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-start gap-2 bg-white/85 rounded-lg p-2 border border-pink-200/80">
-                    <span className="text-lg leading-none inline-block rotate-180 shrink-0">🍑</span>
-                    <div>
-                      <div className="text-zinc-900 font-extrabold">もも（左の川から流れるよ）</div>
-                      <div className="text-[10px] sm:text-[11px] text-zinc-600">
-                        ドローンの動きがスピードアップ！スコア +1,000点
-                      </div>
-                    </div>
-                  </div>
+                  <p>春は花粉、夏は栄養剤、秋とうらは王林、冬はエネルギーでパワーUP。水や太陽の光、修理キット、王林以外のりんごで元気回復！</p>
+                  <p>味方の虫には自動射撃もボムも当たらないよ。ミツバチにふれると＋800点。テントウムシは4.5秒間、敵を最大3体たおすよ。</p>
+                  <p>左の川で速さUP＆1,000点！ 春は桜の花びら入りの宝箱、夏は桃、秋は栗、冬は氷の宝箱、うらは黄金の桃が流れてくるよ。</p>
+                  <p>アイテム1こで農園コイン1枚。金のコインと黄金のりんごは5枚！ ショップと自分の農園で使えるよ。</p>
                 </div>
               </div>
 
               {/* Fruit Fever */}
               <div className="bg-gradient-to-br from-amber-50 via-rose-50 to-sky-50 border border-amber-300/80 rounded-xl p-3 space-y-1.5">
                 <h3 className="text-xs sm:text-sm font-extrabold text-amber-800 flex items-center gap-1.5">
-                  <span>🌈</span> フルーツフィーバー！
+                  <span>🌈</span> 農園フィーバー！
                 </h3>
                 <p className="text-[11px] sm:text-xs font-bold text-zinc-700 leading-relaxed">
-                  果物を <span className="text-rose-600 font-extrabold">14こ</span> 集めると自動で発動！
+                  アイテムを <span className="text-rose-600 font-extrabold">14こ</span> 集めると自動で発動！
                   発動まで <span className="text-amber-700 font-extrabold">あと3こ・2こ・1こ</span> になると、ドローンの上に予告が出るよ。
                 </p>
                 <p className="text-[11px] sm:text-xs font-bold text-zinc-700 leading-relaxed">
-                  フィーバー中は <span className="text-indigo-700 font-extrabold">4.5秒間、無敵＆レインボー連射</span> になって一気に虫をやっつけられるよ！
+                  フィーバー中は <span className="text-indigo-700 font-extrabold">4.5秒間、無敵＆レインボー連射</span> になって一気に敵をやっつけられるよ！
                 </p>
               </div>
 
@@ -205,18 +205,18 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                   <span>⚡</span> ドローンのレベル（Lv.1〜MAX＋★）
                 </h3>
                 <p className="text-[11px] sm:text-xs font-bold text-zinc-700 leading-relaxed">
-                  画面下の「<span className="text-lime-700 font-extrabold">⚡ Lv.1〜MAX</span>」は、ドローンの攻撃の強さだよ！
+                  「<span className="text-lime-700 font-extrabold">⚡ Lv.1〜MAX</span>」は、ドローンの攻撃の強さだよ！
                   レベルが上がると、たまの数（1本→最大7本）や威力がアップして、Lv.5・7・9で連射も速くなるよ。
                 </p>
                 <div className="bg-amber-50/95 border border-amber-300/80 rounded-lg p-2 text-[10px] sm:text-[11px] font-bold text-zinc-700 leading-snug">
                   <span className="text-amber-800 font-extrabold">🌟 MAXのあと「オーバーブースト（MAX+1〜）」！</span>
                   <br />
-                  Lv.MAXになってからも王林を5こ集める（またはステージクリア）たびに <span className="text-orange-600 font-extrabold">★ MAX+1, +2…</span> とさらに進化！
-                  攻撃力アップ＋ドローンのまわりに金の星がふえて、<span className="text-rose-600 font-extrabold">🍎+2・元気回復・+2,000点</span> のごほうびももらえるよ！
+                  Lv.MAXになってからも強化アイテムを5こ集める（またはステージクリア）たびに <span className="text-orange-600 font-extrabold">★ MAX+1, +2…</span> とさらに進化！
+                  攻撃力はMAX＋6まで1段階ごとに3％アップ。そのあとも<span className="text-rose-600 font-extrabold"><Coin />+2・元気回復・+2,000点</span> のごほうびももらえるよ！
                 </div>
                 <ul className="space-y-0.5 text-[10px] sm:text-[11px] font-bold text-zinc-700 leading-snug bg-white/85 rounded-lg p-2 border border-lime-200/80">
-                  <li>・🍏 王林（青いりんご）を取って、下のマーク（●や★）がいっぱいになるとLvUP！</li>
-                  <li>・🐛 虫を15匹倒すごとのボーナスでもマークが増えるよ</li>
+                  <li>・⚡ 強化アイテムを取って、レベルのマーク（●や★）がいっぱいになるとLvUP！</li>
+                  <li>・🐛 敵を15体倒すごとのボーナスでもマークが増えるよ</li>
                   <li>・🏁 ステージをクリアすると次のステージで自動で＋1（MAX後は★+1）！</li>
                   <li>・🚁 ショップで選んだ機体によって色や形も変わるよ！</li>
                 </ul>
@@ -234,24 +234,25 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                 </h3>
                 <div className="space-y-1.5 text-[11px] sm:text-xs font-bold text-zinc-700 leading-snug">
                   <div className="bg-white/90 rounded-lg p-2 border border-amber-100">
-                    <div className="font-extrabold text-zinc-900">🐛 虫・ボスたいじ</div>
+                    <div className="font-extrabold text-zinc-900">🐛 敵・ボスたいじ</div>
                     <div className="text-[10px] sm:text-[11px] text-zinc-600">
-                      ふつうの虫 110〜240点 ／ ボス 5,000〜8,000点。
+                      ふつうの敵 110〜240点 ／ ボス 5,000〜8,000点。
                       連続で倒すとコンボ倍率UP（5コンボ1.5倍・10コンボ2倍・20コンボ3倍）！
                     </div>
                   </div>
                   <div className="bg-white/90 rounded-lg p-2 border border-amber-100">
-                    <div className="font-extrabold text-zinc-900">🍎 果物しゅうかく</div>
+                    <div className="font-extrabold text-zinc-900">🧺 アイテム集め</div>
                     <div className="text-[10px] sm:text-[11px] text-zinc-600">
-                      ふじ・王林 +500点（レベルUP時 +800点）、もも +1,000点！
+                      りんごは品種によって500〜1,200点。王林でレベルUPすると800点、川の宝物は1,000点！
                       マグネット機ならさらに1.2倍！
                     </div>
                   </div>
                   <div className="bg-white/90 rounded-lg p-2 border border-amber-100">
                     <div className="font-extrabold text-zinc-900">✨ たいじ・クリアボーナス</div>
                     <div className="text-[10px] sm:text-[11px] text-zinc-600">
-                      15匹倒すごとに +1,000点〜＆🍎+3＆元気回復！
-                      ボスを倒すとステージの虫たいじボーナスももらえるよ！
+                      15体倒すごとに +1,000点〜＆<Coin />+3＆元気回復！
+                      ボスを倒すとステージの敵たいじボーナスももらえるよ！<br />
+                      全{questions.length}問からランダムに出るクリア後のクイズに正解すると、ショップで使える農園コインが{QUIZ_REWARD}枚もらえるよ。スキップもできるよ！
                     </div>
                   </div>
                 </div>
@@ -264,10 +265,12 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                   わくわくハイテク農園ショップ
                 </h3>
                 <p className="text-[11px] sm:text-xs font-bold text-zinc-700 leading-relaxed">
-                  集めた果物（🍎）は <span className="text-rose-600 font-extrabold">ゲームオーバーになっても残る</span> よ！
+                  農園コインは <span className="text-rose-600 font-extrabold">ゲームオーバーになっても残る</span> よ！
                 </p>
                 <ul className="space-y-1 text-[11px] sm:text-xs font-bold text-zinc-700 leading-snug">
                   <li>・🛡️ バリア / 🧲 じしゃく / 🤖 ミニドローン / 💣 りんごボムでバトルを有利に！</li>
+                  <li>・🧲 アイテムの下に回りこもう！ じしゃくは機体の上の緑の半円で、アイテムを横に引き寄せるよ。端に入ったら自分も少し近づこう。</li>
+                  <li>・機体より下に落ちたアイテムは引き戻せないよ。難しいほど範囲は狭くなるよ。マグネット機も同じだよ。</li>
                   <li>・🚁 新しいドローン機体や「初期パワーUP」はずっと残る強化だよ！</li>
                 </ul>
               </div>
@@ -279,8 +282,8 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                   全8ステージ（表4＋うら4）
                 </h3>
                 <p className="text-[11px] sm:text-xs font-bold text-zinc-700 leading-relaxed">
-                  春・夏・秋・冬の4ステージをクリアすると、手ごわい「うらステージ」が出現！
-                  2回まで復活できるので、あきらめずに挑戦しよう！
+                  春・夏・秋・冬の4ステージをクリアすると、手ごわい「うらステージ」が出現！ 全8面クリアで、ステージ選択に隠しステージが追加されるよ。
+                  {difficulty === 'hard' ? 1 : 2}回まで復活できるので、あきらめずに挑戦しよう！
                 </p>
               </div>
             </>
@@ -323,7 +326,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                   )}
                 </div>
                 <p className="mt-1.5 text-[10px] sm:text-[11px] font-extrabold text-rose-600">
-                  🎁 ランクアップするたびに 🍎+5 のごほうびがもらえるよ！
+                  🎁 ランクアップするたびに <Coin />+5 のごほうびがもらえるよ！
                 </p>
               </div>
 
@@ -354,7 +357,7 @@ export const GameGuide: React.FC<GameGuideProps> = ({
                               isReached ? rank.textColor : 'text-zinc-600'
                             }`}
                           >
-                            {rank.title}
+                            <ruby>{rank.title}<rt className="text-[9px]">{rank.reading}</rt></ruby>
                           </div>
                           <div className="text-[10px] font-bold text-zinc-500 tabular-nums">
                             {rank.minScore === 0

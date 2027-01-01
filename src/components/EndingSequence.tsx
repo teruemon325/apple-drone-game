@@ -1,3 +1,5 @@
+import { createFlightClock } from '../flightClock';
+import { bossNames, bossSprite } from '../bossArt';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -18,6 +20,8 @@ import harvestFestivalUrl from '../assets/images/ending_harvest_festival_1798688
 import starryFinaleUrl from '../assets/images/ending_starry_finale_1798688374549.jpg';
 
 interface EndingSequenceProps {
+  farmName: string;
+  title: string;
   score: number;
   scoreBreakdown: ScoreBreakdown;
   highScore: number;
@@ -47,14 +51,14 @@ interface FireworkParticle {
 }
 
 const BOSS_PARADE = [
-  { emoji: '🐝', stage: '1', name: '女王バチ', line: '「いい勝負だったわ！」' },
-  { emoji: '🦗', stage: '2', name: '大バッタ', line: '「ぴょん！負けちゃった！」' },
-  { emoji: '🐦‍⬛', stage: '3', name: '大カラス', line: '「カー！みごとなうで前だ！」' },
-  { emoji: '👾', stage: '4', name: '虫キング', line: '「つぎは負けないぞ！」' },
-  { emoji: '🦋', stage: '5', name: 'まぼろしチョウ', line: '「きれいな戦いだったよ」' },
-  { emoji: '🦂', stage: '6', name: '砂ばく大サソリ', line: '「あっぱれなドローンだ！」' },
-  { emoji: '🦉', stage: '7', name: 'まほう大フクロウ', line: '「ホー！おみごとじゃ！」' },
-  { emoji: '🐉', stage: '8', name: '大魔王ドラゴン', line: '「まいったぞ！りんご最高！」' },
+  { art: bossSprite('SPRING').src, stage: '1', name: bossNames.SPRING, line: '「いい勝負だったわ！」' },
+  { art: bossSprite('SUMMER').src, stage: '2', name: bossNames.SUMMER, line: '「見事な腕前だ！」' },
+  { art: bossSprite('AUTUMN').src, stage: '3', name: bossNames.AUTUMN, line: '「カー！みごとなうで前だ！」' },
+  { art: bossSprite('FINAL').src, stage: '4', name: bossNames.FINAL, line: '「つぎは負けないぞ！」' },
+  { art: bossSprite('URA_SPRING').src, stage: '5', name: bossNames.URA_SPRING, line: '「きれいな戦いだったよ」' },
+  { art: bossSprite('URA_SUMMER').src, stage: '6', name: bossNames.URA_SUMMER, line: '「あっぱれなドローンだ！」' },
+  { art: bossSprite('URA_AUTUMN').src, stage: '7', name: bossNames.URA_AUTUMN, line: '「ホー！おみごとじゃ！」' },
+  { art: bossSprite('URA_FINAL').src, stage: '8', name: bossNames.URA_FINAL, line: '「まいったぞ！りんご最高！」' },
 ] as const;
 
 const FIREWORK_PALETTES = [
@@ -79,6 +83,8 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
   maxWeaponLevel,
   continuesLeft,
   maxContinues,
+  farmName,
+  title,
   isPreview,
   onReturnToTitle,
 }) => {
@@ -142,6 +148,8 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
   useEffect(() => {
     let rafId = 0;
     let lastBurst = 0;
+    let lastTick = performance.now();
+    const advance = createFlightClock();
 
     spawnConfettiWave();
     spawnFireworkBurst(180, 210, false);
@@ -169,25 +177,26 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
           }
 
           const list = particlesRef.current;
+          advance(now - lastTick, () => {
+            for (let i = list.length - 1; i >= 0; i--) {
+              const p = list[i];
+              p.x += p.vx;
+              p.y += p.vy;
+              if (p.kind === 'spark') {
+                p.vy += 0.045;
+                p.vx *= 0.985;
+                p.vy *= 0.985;
+              } else {
+                p.x += Math.sin(now * 0.004 + i) * 0.45;
+                p.rotation += p.vRot;
+              }
+              p.life -= p.decay;
+              if (p.life <= 0 || p.y > canvas.height + 30) list.splice(i, 1);
+            }
+          });
+          lastTick = now;
           for (let i = list.length - 1; i >= 0; i--) {
             const p = list[i];
-            p.x += p.vx;
-            p.y += p.vy;
-            if (p.kind === 'spark') {
-              p.vy += 0.045;
-              p.vx *= 0.985;
-              p.vy *= 0.985;
-            } else {
-              p.x += Math.sin(now * 0.004 + i) * 0.45;
-              p.rotation += p.vRot;
-            }
-            p.life -= p.decay;
-
-            if (p.life <= 0 || p.y > canvas.height + 30) {
-              list.splice(i, 1);
-              continue;
-            }
-
             ctx.save();
             ctx.globalAlpha = Math.max(0, Math.min(1, p.life));
             ctx.fillStyle = p.color;
@@ -303,10 +312,11 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
       : score >= 28000
       ? 'A'
       : 'B';
+  const grade = { 'S+': '特優', S: '優秀', A: '優良', B: '健闘' }[rank];
   const pilotRank = getPilotRank(totalScore);
   const heroTitle =
     !isPreview && continuesUsed === 0
-      ? '伝説のノーミス・ヒーロー'
+      ? '伝説の英雄'
       : `${pilotRank.emoji} ${pilotRank.title}`;
 
   const sceneLabels = ['1. 朝の農園', '2. しゅうかく祭', '3. ボス大行進', '4. ヒーロー認定証'];
@@ -379,10 +389,10 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.35 }}
-              className="h-full flex flex-col px-3.5 sm:px-5 pb-2 justify-between gap-2.5"
+              className="ending-story h-full flex flex-col px-3.5 sm:px-5 pb-2 justify-between gap-2.5 overflow-y-auto"
             >
               {/* Storybook Illustration Frame */}
-              <div className="relative flex-1 min-h-[180px] rounded-2xl overflow-hidden border-2 border-amber-200/80 shadow-2xl bg-gradient-to-b from-sky-400 via-emerald-500 to-green-700">
+              <div className="relative flex-1 min-h-[75px] rounded-2xl overflow-hidden border-2 border-amber-200/80 shadow-2xl bg-gradient-to-b from-sky-400 via-emerald-500 to-green-700">
                 {!imgFailed.peace ? (
                   <motion.img
                     src={peaceOrchardUrl}
@@ -416,7 +426,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                   あらしが はれて、にじが出た！
                 </h2>
                 <p className="text-xs sm:text-sm font-bold text-zinc-700 leading-relaxed">
-                  大魔王ドラゴンをたおし、わくわくハイテク農園に あたたかい朝日がもどってきたよ！
+                  大魔王ドラゴンをたおし、わくわくハイテク農園に朝日がもどったよ！
                   春から冬、そしてふしぎなうらの世界まで、きみのドローンが農園を守りぬいたんだ！
                 </p>
               </div>
@@ -430,10 +440,10 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.35 }}
-              className="h-full flex flex-col px-3.5 sm:px-5 pb-2 justify-between gap-2.5"
+              className="ending-story h-full flex flex-col px-3.5 sm:px-5 pb-2 justify-between gap-2.5 overflow-y-auto"
             >
               {/* Harvest Festival Illustration */}
-              <div className="relative flex-1 min-h-[180px] rounded-2xl overflow-hidden border-2 border-orange-200/80 shadow-2xl bg-gradient-to-b from-amber-400 via-orange-500 to-amber-800">
+              <div className="relative flex-1 min-h-[75px] rounded-2xl overflow-hidden border-2 border-orange-200/80 shadow-2xl bg-gradient-to-b from-amber-400 via-orange-500 to-amber-800">
                 {!imgFailed.festival ? (
                   <motion.img
                     src={harvestFestivalUrl}
@@ -536,7 +546,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                       className="flex items-center gap-2 bg-white/95 text-zinc-900 rounded-xl px-2 sm:px-2.5 py-1.5 sm:py-2 shadow-md border border-white/80 text-left"
                     >
                       <span className="text-2xl sm:text-3xl leading-none shrink-0">
-                        {boss.emoji}
+                        <img src={boss.art} className="size-9" alt="" />
                       </span>
                       <div className="min-w-0">
                         <div className="text-[11px] sm:text-xs font-extrabold text-zinc-900 truncate">
@@ -582,10 +592,10 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                 <div className="shrink-0 flex items-center justify-between gap-2">
                   <div className="text-left">
                     <p className="text-[11px] sm:text-xs font-bold text-amber-200">
-                      わくわくハイテク農園 お祝いフィナーレ
+                      わくわくハイテク農園
                     </p>
                     <h2 className="text-xl sm:text-2xl font-extrabold text-white drop-shadow">
-                      おめでとう！完全クリア！
+                      <span className="inline-block">おめでとう！</span><span className="inline-block">完全クリア！</span>
                     </h2>
                   </div>
                   <button
@@ -602,12 +612,13 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                 <div className="shrink-0 bg-gradient-to-b from-amber-50 via-white to-amber-50 text-zinc-900 rounded-2xl p-3.5 sm:p-5 shadow-2xl border-[3px] border-amber-400 text-center">
                   <div className="flex items-center justify-center gap-1.5 text-amber-700 text-[11px] sm:text-xs font-extrabold tracking-wider mb-1">
                     <Award className="w-4 h-4 shrink-0 text-amber-500" />
-                    <span>わくわくハイテク農園 ヒーロー認定証</span>
+                    <span className="min-w-0 break-all"><bdi>{farmName || 'わくわくハイテク農園'}</bdi> ヒーロー認定証</span>
                     <Award className="w-4 h-4 shrink-0 text-amber-500" />
                   </div>
 
                   <div className="text-lg sm:text-2xl font-extrabold text-orange-600 leading-tight mb-2">
                     {heroTitle}
+                    <div className="text-xs text-indigo-800 mt-1">称号「{title}」</div>
                   </div>
 
                   <p className="text-[11px] sm:text-xs font-bold text-zinc-600 mb-3 leading-relaxed">
@@ -631,12 +642,12 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                       </div>
                       <div className="text-sm sm:text-lg font-extrabold text-amber-600 flex items-center justify-center gap-0.5">
                         <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-400 text-amber-500 shrink-0" />
-                        <span>{rank}</span>
+                        <span>{grade} ({rank})</span>
                       </div>
                     </div>
                     <div>
                       <div className="text-[10px] sm:text-xs font-bold text-zinc-500">
-                        {isPreview ? '花火' : 'りんご'}
+                        {isPreview ? '花火' : 'アイテム'}
                       </div>
                       <div className="text-sm sm:text-lg font-extrabold text-rose-600 tabular-nums">
                         {isPreview ? `${fireworkCount}発` : `${harvestCount}こ`}
@@ -647,9 +658,9 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                   {!isPreview && (
                     <div className="mt-2 space-y-1.5 text-[11px] sm:text-xs font-bold text-zinc-600 tabular-nums">
                       <div className="bg-amber-100/60 rounded-xl px-2.5 py-1.5 text-[10px] sm:text-[11px] text-zinc-700 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
-                        <span>虫・ボス（{bugsDefeated}匹）+{scoreBreakdown.bugs.toLocaleString()}</span>
+                        <span>敵・ボス（{bugsDefeated}体）+{scoreBreakdown.bugs.toLocaleString()}</span>
                         <span aria-hidden="true">·</span>
-                        <span>果物（{harvestCount}こ）+{scoreBreakdown.fruits.toLocaleString()}</span>
+                        <span>アイテム（{harvestCount}こ）+{scoreBreakdown.fruits.toLocaleString()}</span>
                         <span aria-hidden="true">·</span>
                         <span>ボーナス +{scoreBreakdown.bonus.toLocaleString()}</span>
                       </div>
@@ -675,7 +686,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                     遊んでくれて ありがとう！
                   </p>
                   <p className="text-[11px] font-bold text-white/75 tracking-widest">
-                    りんご畑へドローン出動！ — THE END
+                    りんご畑へドローン出動！ <span className="whitespace-nowrap">— THE END</span>
                   </p>
                 </div>
               </div>

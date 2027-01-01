@@ -1,6 +1,7 @@
 export interface PilotRank {
   id: string;
   title: string;
+  reading: string;
   emoji: string;
   minScore: number;
   textColor: string;
@@ -12,7 +13,8 @@ export interface PilotRank {
 export const PILOT_RANKS: PilotRank[] = [
   {
     id: 'APPRENTICE',
-    title: 'みならいパイロット',
+    title: '見習い操縦士',
+    reading: 'みならいそうじゅうし',
     emoji: '🌱',
     minScore: 0,
     textColor: 'text-emerald-700',
@@ -22,7 +24,8 @@ export const PILOT_RANKS: PilotRank[] = [
   },
   {
     id: 'ROOKIE',
-    title: 'ルーキーパイロット',
+    title: '新人操縦士',
+    reading: 'しんじんそうじゅうし',
     emoji: '🍀',
     minScore: 15000,
     textColor: 'text-green-700',
@@ -32,7 +35,8 @@ export const PILOT_RANKS: PilotRank[] = [
   },
   {
     id: 'SKILLED',
-    title: 'うでききパイロット',
+    title: '熟練操縦士',
+    reading: 'じゅくれんそうじゅうし',
     emoji: '⚡',
     minScore: 60000,
     textColor: 'text-sky-700',
@@ -42,7 +46,8 @@ export const PILOT_RANKS: PilotRank[] = [
   },
   {
     id: 'ACE',
-    title: 'エースパイロット',
+    title: '精鋭操縦士',
+    reading: 'せいえいそうじゅうし',
     emoji: '🌟',
     minScore: 180000,
     textColor: 'text-amber-700',
@@ -52,7 +57,8 @@ export const PILOT_RANKS: PilotRank[] = [
   },
   {
     id: 'MASTER',
-    title: 'めいじんパイロット',
+    title: '操縦名人',
+    reading: 'そうじゅうめいじん',
     emoji: '🔥',
     minScore: 500000,
     textColor: 'text-orange-700',
@@ -62,7 +68,8 @@ export const PILOT_RANKS: PilotRank[] = [
   },
   {
     id: 'HERO',
-    title: 'ヒーローパイロット',
+    title: '農園の英雄',
+    reading: 'のうえんのえいゆう',
     emoji: '👑',
     minScore: 1200000,
     textColor: 'text-violet-700',
@@ -72,7 +79,8 @@ export const PILOT_RANKS: PilotRank[] = [
   },
   {
     id: 'SUPER',
-    title: 'スーパーパイロット',
+    title: '天空の覇者',
+    reading: 'てんくうのはしゃ',
     emoji: '🌈',
     minScore: 2500000,
     textColor: 'text-fuchsia-700',
@@ -82,7 +90,8 @@ export const PILOT_RANKS: PilotRank[] = [
   },
   {
     id: 'LEGEND',
-    title: 'でんせつのパイロット',
+    title: '伝説の操縦士',
+    reading: 'でんせつのそうじゅうし',
     emoji: '🏆',
     minScore: 5000000,
     textColor: 'text-rose-700',

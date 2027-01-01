@@ -6,7 +6,8 @@ export type GameStage =
   | 'URA_SPRING'
   | 'URA_SUMMER'
   | 'URA_AUTUMN'
-  | 'URA_FINAL';
+  | 'URA_FINAL'
+  | 'KING';
 
 export interface Point {
   x: number;
@@ -44,9 +45,10 @@ export type EnemyType =
   | 'STINKBUG'
   | 'BIRD'
   | 'MOLD'
-  | 'SPIDER'
-  | 'BAT'
+  | 'MITE'
+  | 'MOTH'
   | 'SCORPION'
+  | 'APHID' | 'LONGHORN' | 'SNOWBALL' | 'ICICLE' | 'ICE'
   | 'BOSS';
 
 export interface Enemy extends Entity {
@@ -72,13 +74,15 @@ export interface Bullet extends Entity {
   isPlayer: boolean;
   color: string;
   ay?: number;
-  shape?: 'ORB' | 'STINGER' | 'SEED' | 'FEATHER' | 'STAR' | 'PETAL' | 'FLAME';
+  shape?: 'ORB' | 'STINGER' | 'SEED' | 'FEATHER' | 'STAR' | 'PETAL' | 'FLAME' | 'FROST';
 }
 
-export type AppleType = 'FUJI' | 'ORIN' | 'PEACH';
+export type AppleVariety = 'FUJI' | 'ORIN' | 'TSUGARU' | 'JONAGOLD' | 'SHINANO';
+export type AppleType = AppleVariety | 'PEACH' | 'GOLD';
 
 export interface Apple extends Entity {
   type: AppleType;
+  item?: import('./seasons').Item;
   health: number;
   isFalling: boolean;
 }
@@ -101,13 +105,13 @@ export interface FloatingText {
   life: number;
 }
 
-export type DroneId = 'STANDARD' | 'SPEEDSTER' | 'MAGNET' | 'GUARD';
+export type DroneId = 'STANDARD' | 'SPEEDSTER' | 'MAGNET' | 'GUARD' | 'BLAZE' | 'BLOOM' | 'AURORA';
 
 export interface ShopLoadout {
-  shieldCharges: number; // Blocks up to N hits (max 6)
+  shieldCharges: number; // Blocks up to N hits (max 4)
   miniDrones: number;    // 0, 1, or 2 companion mini-drones
   hasMagnet: boolean;    // Pulls fruits toward the drone
-  bombs: number;         // Screen-clearing Apple Bombs (max 3)
+  bombs: number;         // Screen-clearing Apple Bombs (max 2)
 }
 
 export interface PermanentUpgrades {
@@ -117,7 +121,7 @@ export interface PermanentUpgrades {
 }
 
 export interface GameState {
-  status: 'START' | 'STAGE_INTRO' | 'PLAYING' | 'GAMEOVER' | 'STAGE_CLEAR' | 'BOSS_BATTLE' | 'ENDING';
+  status: 'START' | 'STAGE_INTRO' | 'PLAYING' | 'GAMEOVER' | 'VICTORY' | 'RUSH_CLEAR' | 'QUIZ' | 'STAGE_CLEAR' | 'BOSS_BATTLE' | 'ENDING';
   stage: GameStage;
   level: number;
   time: number;

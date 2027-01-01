@@ -3,10 +3,19 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { Coin } from './components/Coin';
+import { PickupGuide, SeasonGuide, PilotTip, ItemIcon } from './components/SeasonGuide';
+import { GOLD_POINTS, pickupScoreMultiplier, seasonalItem, names, friendAt, gust, type Friend } from './seasons';
+import { drawItem, drawFriend, drawWeather } from './seasonArt';
+import { usePlayerStorage } from './playerContext';
+import { FarmEntry, MyFarm } from './components/MyFarm';
+import { farmSteps, farmTitles, growFarm, validFarmName } from './farm';
+import React, { useMemo, useEffect, useRef, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
-  Drone, 
+  UsersRound,
+  Sprout,
+  Drone,
   Target, 
   Shield, 
   Zap, 
@@ -28,7 +37,9 @@ import {
   Bomb,
   Magnet,
   Bot,
-  BookOpen
+  BookOpen,
+  Move,
+  Medal,
 } from 'lucide-react';
 import { 
   Player, 
@@ -40,13 +51,32 @@ import {
   GameState, 
   GameStage, 
   EnemyType,
-  AppleType,
   DroneId,
   ShopLoadout,
   PermanentUpgrades
 } from './types';
+import { farmMissions, useMissions, type Mission } from './missions';
+import { bossNames, bossSprite, drawBoss, pests, goldenApple, type Pest } from './bossArt';
+import { shuffledQuiz, questions } from './questions';
+import { FlightMenu, TitleFlight, Daily, Sensitivity } from './components/FlightMenu';
+import { useDaily, useRatings, useSaved } from './progress';
+import {
+  initialContinues, recovery, hitDamage, shotInterval, inHazard, crossStrike, modes,
+  bombDamage, boostPower, bossHit, starsFor, drawHazard, prepareHazard, type Difficulty, type Hazard,
+} from './balance';
+import { STAGES, MAX_WEAPON_LEVEL, checkpointFor, resumePlayer, validCheckpoint, type Checkpoint } from './checkpoint';
+import { createFlightClock } from './flightClock';
+import { apples, appleSprite, chooseApple, useHarvest } from './apples';
+import { drawDrone } from './droneArt';
+import { drawMagnet, magnetRange, moveFruit } from './magnet';
+import { drawOrchard } from './orchard';
+import { peachSpawnX } from './river';
+import { BOSS_INTRO_MS, drawBossIntro } from './bossIntro';
+import { useDroneDrag } from './useDroneDrag';
 import { soundManager } from './sound';
 import { EndingSequence } from './components/EndingSequence';
+import { TouchGuide, shouldShowTouchGuide } from './components/TouchGuide';
+import { StageQuiz, QUIZ_REWARD } from './components/StageQuiz';
 import { GameGuide } from './components/GameGuide';
 import {
   OrchardShop,
@@ -60,21 +90,10 @@ import {
   MAX_START_POWER_BONUS,
 } from './components/OrchardShop';
 import { getPilotRank, getNextPilotRank, getPilotRankProgressPct } from './ranks';
-import titleBackdropUrl from './assets/images/title_orchard_action_1798689393985.jpg';
+import titleBackdropUrl from './assets/images/orchard-battle.webp';
 
 const CANVAS_WIDTH = 600;
 const CANVAS_HEIGHT = 800;
-
-const STAGES: GameStage[] = [
-  'SPRING',
-  'SUMMER',
-  'AUTUMN',
-  'FINAL',
-  'URA_SPRING',
-  'URA_SUMMER',
-  'URA_AUTUMN',
-  'URA_FINAL',
-];
 
 const isUraStage = (stage: GameStage): boolean => stage.startsWith('URA_');
 
@@ -82,22 +101,24 @@ const STAGES_JP: Record<GameStage, string> = {
   SPRING: '春：おはな',
   SUMMER: '夏：ぐんぐん',
   AUTUMN: '秋：しゅうかく',
-  FINAL: '冬：あらし',
-  URA_SPRING: 'うら春：ほたるの森',
-  URA_SUMMER: 'うら夏：砂ばく',
-  URA_AUTUMN: 'うら秋：まほうの月夜',
-  URA_FINAL: 'うら最後：大魔王の城',
+  FINAL: '冬：雪の農園',
+  KING: '虫キングの逆襲',
+  URA_SPRING: 'ほたるの森',
+  URA_SUMMER: '砂ばく',
+  URA_AUTUMN: 'まほうの月夜',
+  URA_FINAL: '大魔王の城',
 };
 
-const MAX_WEAPON_LEVEL = 10;
 const OVERBOOST_EXP_NEEDED = 5;
-const MAX_CONTINUES = 2;
+const FIELD_STRIKE_INTERVAL = 7000;
 const FEVER_TARGET = 14;
 const FEVER_DURATION_MS = 4500;
 const BUG_MILESTONE_STEP = 15;
 const COMBO_WINDOW_MS = 2800;
 const HIGH_SCORE_KEY = 'apple_catch_high_score';
 const URA_UNLOCKED_KEY = 'apple_catch_ura_unlocked';
+const FARM_LEVEL_KEY = 'orchard_farm_level_v1';
+// Farm coins retain the old balance 1:1 for every local profile.
 const FRUIT_BANK_KEY = 'apple_catch_fruit_bank';
 const TOTAL_SCORE_KEY = 'apple_catch_total_score';
 const UPGRADES_KEY = 'apple_catch_permanent_upgrades';
@@ -116,7 +137,7 @@ const DEFAULT_LOADOUT: ShopLoadout = {
   bombs: 0,
 };
 
-// Number of green apples (王林) required to advance from each weapon level
+// Number of weapon pickups required to advance from each weapon level
 const WEAPON_EXP_TABLE: Record<number, number> = {
   1: 2,
   2: 3,
@@ -135,6 +156,7 @@ const STAGE_DURATION_MS: Record<GameStage, number> = {
   SUMMER: 34000,
   AUTUMN: 36000,
   FINAL: 38000,
+  KING: 1,
   URA_SPRING: 36000,
   URA_SUMMER: 38000,
   URA_AUTUMN: 36000,
@@ -152,14 +174,15 @@ const BOSS_CONFIG: Record<
     accentColor: string;
   }
 > = {
-  SPRING: { name: '女王バチ', hp: 250, speed: 2.2, shootInterval: 1650, bulletDamage: 11, accentColor: '#facc15' },
-  SUMMER: { name: '大バッタ', hp: 460, speed: 3.0, shootInterval: 1520, bulletDamage: 13, accentColor: '#a3e635' },
-  AUTUMN: { name: '大カラス', hp: 700, speed: 3.8, shootInterval: 1360, bulletDamage: 16, accentColor: '#c084fc' },
-  FINAL: { name: '虫キング', hp: 1080, speed: 4.2, shootInterval: 1220, bulletDamage: 19, accentColor: '#f87171' },
-  URA_SPRING: { name: 'まぼろしチョウ', hp: 1280, speed: 3.4, shootInterval: 1350, bulletDamage: 16, accentColor: '#f472b6' },
-  URA_SUMMER: { name: '砂ばく大サソリ', hp: 1500, speed: 4.2, shootInterval: 1320, bulletDamage: 17, accentColor: '#fb923c' },
-  URA_AUTUMN: { name: 'まほう大フクロウ', hp: 1620, speed: 3.7, shootInterval: 1420, bulletDamage: 16, accentColor: '#a78bfa' },
-  URA_FINAL: { name: '大魔王ドラゴン', hp: 2200, speed: 4.4, shootInterval: 1250, bulletDamage: 20, accentColor: '#ef4444' },
+  SPRING: { name: bossNames.SPRING, hp: 250, speed: 2.2, shootInterval: 1650, bulletDamage: 11, accentColor: '#ec4899' },
+  SUMMER: { name: bossNames.SUMMER, hp: 460, speed: 3.0, shootInterval: 1520, bulletDamage: 13, accentColor: '#fb923c' },
+  AUTUMN: { name: bossNames.AUTUMN, hp: 700, speed: 3.8, shootInterval: 1360, bulletDamage: 16, accentColor: '#c084fc' },
+  FINAL: { name: bossNames.FINAL, hp: 1080, speed: 4.2, shootInterval: 1220, bulletDamage: 19, accentColor: '#6cdeff' },
+  KING: { name: bossNames.KING, hp: 2400, speed: 4.6, shootInterval: 1050, bulletDamage: 21, accentColor: '#ffbb18' },
+  URA_SPRING: { name: bossNames.URA_SPRING, hp: 1280, speed: 3.4, shootInterval: 1350, bulletDamage: 16, accentColor: '#f472b6' },
+  URA_SUMMER: { name: bossNames.URA_SUMMER, hp: 1500, speed: 4.2, shootInterval: 1320, bulletDamage: 17, accentColor: '#fb923c' },
+  URA_AUTUMN: { name: bossNames.URA_AUTUMN, hp: 1620, speed: 3.7, shootInterval: 1420, bulletDamage: 16, accentColor: '#a78bfa' },
+  URA_FINAL: { name: bossNames.URA_FINAL, hp: 2200, speed: 4.4, shootInterval: 1250, bulletDamage: 20, accentColor: '#ef4444' },
 };
 
 const STAGE_SPAWN_RATE: Record<GameStage, number> = {
@@ -167,6 +190,7 @@ const STAGE_SPAWN_RATE: Record<GameStage, number> = {
   SUMMER: 540,
   AUTUMN: 400,
   FINAL: 320,
+  KING: 320,
   URA_SPRING: 460,
   URA_SUMMER: 420,
   URA_AUTUMN: 440,
@@ -178,6 +202,7 @@ const STAGE_COLLISION_DAMAGE: Record<GameStage, number> = {
   SUMMER: 20,
   AUTUMN: 24,
   FINAL: 26,
+  KING: 28,
   URA_SPRING: 22,
   URA_SUMMER: 22,
   URA_AUTUMN: 22,
@@ -193,6 +218,12 @@ const getComboMultiplier = (combo: number): number => {
 
 const getDroneColors = (droneId: DroneId) => {
   switch (droneId) {
+    case 'AURORA':
+      return { main:'#36dfeb',dark:'#20207b',light:'#f6fcff',accent:'#ffe357',visor:'#ba9bfc',bulletMain:'#24ffed',bulletLight:'#ffe357' };
+    case 'BLAZE':
+      return { main: '#fb6514', dark: '#94200c', light: '#ffcd73', accent: '#ffef87', visor: '#7ffaff', bulletMain: '#ff8617', bulletLight: '#ffdf52' };
+    case 'BLOOM':
+      return { main: '#ec4899', dark: '#93216a', light: '#ffbee1', accent: '#fff3fe', visor: '#88fff5', bulletMain: '#ff67b5', bulletLight: '#ffcee8' };
     case 'SPEEDSTER':
       return {
         main: '#2563eb',
@@ -238,7 +269,7 @@ const getDroneColors = (droneId: DroneId) => {
 };
 
 interface StageEnemyInfo {
-  emoji: string;
+  kind: Pest;
   name: string;
   desc: string;
   isNew?: boolean;
@@ -251,72 +282,75 @@ const STAGE_BRIEFING: Record<
     tagline: string;
     headerGradient: string;
     accentText: string;
-    bossEmoji: string;
     bossAttackDesc: string;
     enemies: StageEnemyInfo[];
   }
 > = {
   SPRING: {
     stageNum: 1,
-    tagline: 'あたたかい春の農園を守ろう！',
+    tagline: 'りんごの花を守れ！',
     headerGradient: 'from-emerald-600 to-green-700',
     accentText: 'text-emerald-700',
-    bossEmoji: '🐝',
-    bossAttackDesc: '黄色いはりを3本、ねらってうってくるよ！',
+    bossAttackDesc: '金色のしずくを3つ、ねらって飛ばすよ！',
     enemies: [
-      { emoji: '🐛', name: 'イモムシ', desc: 'ゆっくりおりてくるよ', isNew: true },
+      { kind: 'APHID', name: 'アブラムシ', desc: 'まっすぐ下りてくるよ', isNew: true },
+      { kind: 'CATERPILLAR', name: 'ハマキムシ', desc: 'ゆっくりおりてくるよ', isNew: true },
     ],
   },
   SUMMER: {
     stageNum: 2,
-    tagline: '元気な夏の虫たちがやってきた！',
+    tagline: 'りんごを大きく育てよう！',
     headerGradient: 'from-sky-600 to-emerald-700',
     accentText: 'text-sky-700',
-    bossEmoji: '🦗',
-    bossAttackDesc: 'ぴょんぴょんとびはねて、たねを4つ投げてくるよ！',
+    bossAttackDesc: '上下に動いて、たねを4つ投げてくるよ！',
     enemies: [
-      { emoji: '🐛', name: 'イモムシ', desc: 'ゆっくりおりてくるよ' },
-      { emoji: '🐞', name: 'カメムシ', desc: 'たまを出してくるよ！', isNew: true },
+      { kind: 'LONGHORN', name: 'カミキリムシ', desc: '真下に進むよ。横へよけよう' },
+      { kind: 'MITE', name: 'ハダニ', desc: 'ゆらゆら動いてねらうよ' },
+      { kind: 'STINKBUG', name: 'カメムシ', desc: 'たまを出してくるよ！', isNew: true },
     ],
   },
   AUTUMN: {
     stageNum: 3,
-    tagline: 'もうすぐしゅうかく！空からも気をつけて！',
+    tagline: '実りの秋！収穫大作戦！',
     headerGradient: 'from-amber-600 to-orange-700',
     accentText: 'text-amber-700',
-    bossEmoji: '🐦‍⬛',
     bossAttackDesc: 'むらさきのはね5まいと、速い2れんしゃで攻撃！',
     enemies: [
-      { emoji: '🐛', name: 'イモムシ', desc: 'ゆっくりおりてくるよ' },
-      { emoji: '🐞', name: 'カメムシ', desc: 'たまを出してくるよ' },
-      { emoji: '🐦', name: '鳥', desc: 'とっても速いよ！', isNew: true },
+      { kind: 'MOTH', name: 'アケビコノハ', desc: '斜めに飛んでくるよ' },
+      { kind: 'STINKBUG', name: 'カメムシ', desc: 'たまを出してくるよ' },
+      { kind: 'BIRD', name: 'カラス', desc: 'とっても速いよ！', isNew: true },
     ],
   },
   FINAL: {
     stageNum: 4,
-    tagline: '表ステージの最後！あらしの中で農園を守ろう！',
-    headerGradient: 'from-slate-700 to-indigo-900',
+    tagline: '雪から農園を守れ！',
+    headerGradient: 'from-sky-700 to-indigo-900',
     accentText: 'text-indigo-700',
-    bossEmoji: '👾',
-    bossAttackDesc: '星のたま6こと、レーザー4れんしゃの強敵ボス！',
+    bossAttackDesc: '吹雪と氷の輪、4連射の氷のつぶてに注意！',
     enemies: [
-      { emoji: '🐛', name: 'イモムシ', desc: 'ゆっくりおりてくるよ' },
-      { emoji: '🐞', name: 'カメムシ', desc: 'たまを出してくるよ' },
-      { emoji: '🐦', name: '鳥', desc: 'とっても速いよ！' },
-      { emoji: '🦠', name: 'カビ', desc: 'かたいよ！たくさん当てよう', isNew: true },
+      { kind: 'SNOWBALL', name: '雪玉', desc: '氷の粒が飛び出すよ' },
+      { kind: 'ICICLE', name: 'つらら', desc: '真下に急降下！' },
+      { kind: 'ICE', name: '氷のかたまり', desc: 'かたいよ！ 連射しよう' },
     ],
+  },
+  KING: {
+    stageNum: 9,
+    tagline: '決戦！ 農園をもう一度守ろう！',
+    headerGradient: 'from-purple-800 to-rose-800',
+    accentText: 'text-purple-800',
+    bossAttackDesc: '星の輪と4連レーザーを交互に放つよ！',
+    enemies: [],
   },
   URA_SPRING: {
     stageNum: 5,
-    tagline: 'うらステージ開幕！光る森の虫たちを止めよう！',
+    tagline: 'うらステージ開幕！ほたるの森で力だめし！',
     headerGradient: 'from-teal-700 to-emerald-900',
     accentText: 'text-teal-700',
-    bossEmoji: '🦋',
     bossAttackDesc: '8の字にとびながら、花びらの輪と3本ショットをうつよ！',
     enemies: [
-      { emoji: '🕷️', name: 'クモ', desc: 'ゆらゆら動いてねらいうち！', isNew: true },
-      { emoji: '🐞', name: 'カメムシ', desc: 'たまを出してくるよ' },
-      { emoji: '🐛', name: 'イモムシ', desc: 'パワーアップして登場' },
+      { kind: 'MITE', name: 'ハダニ', desc: 'ゆらゆら動いてねらいうち！' },
+      { kind: 'STINKBUG', name: 'カメムシ', desc: 'たまを出してくるよ' },
+      { kind: 'CATERPILLAR', name: 'ハマキムシ', desc: 'パワーアップして登場' },
     ],
   },
   URA_SUMMER: {
@@ -324,27 +358,26 @@ const STAGE_BRIEFING: Record<
     tagline: 'あつい砂ばくのオアシスを守りぬこう！',
     headerGradient: 'from-orange-700 to-amber-900',
     accentText: 'text-orange-700',
-    bossEmoji: '🦂',
     bossAttackDesc: 'すばやく走って、カーブするはりと3本攻撃をだすよ！',
     enemies: [
-      { emoji: '🦇', name: 'コウモリ', desc: 'ななめに素早く飛んでくるよ！', isNew: true },
-      { emoji: '🕷️', name: 'クモ', desc: 'ゆらゆら動いてねらいうち' },
-      { emoji: '🐦', name: '鳥', desc: 'とっても速いよ！' },
-      { emoji: '🐞', name: 'カメムシ', desc: 'たまを出してくるよ' },
+      { kind: 'MOTH', name: 'アケビコノハ', desc: 'ななめに素早く飛んでくるよ！' },
+      { kind: 'MITE', name: 'ハダニ', desc: 'ゆらゆら動いてねらいうち' },
+      { kind: 'BIRD', name: '実をつつく鳥', desc: 'とっても速いよ！' },
+      { kind: 'STINKBUG', name: 'カメムシ', desc: 'たまを出してくるよ' },
     ],
   },
   URA_AUTUMN: {
     stageNum: 7,
-    tagline: 'ふしぎな月夜！手ごわい虫たちが勢ぞろい！',
+    tagline: 'ふしぎな月夜！手ごわい敵が勢ぞろい！',
     headerGradient: 'from-purple-700 to-indigo-950',
     accentText: 'text-purple-700',
-    bossEmoji: '🦉',
     bossAttackDesc: '5まいのはねの波と、3本のまほう星で攻撃してくるよ！',
     enemies: [
-      { emoji: '🦂', name: 'サソリ', desc: 'かたくて2本のたまをうつよ！', isNew: true },
-      { emoji: '🦇', name: 'コウモリ', desc: 'ななめに素早く飛んでくる' },
-      { emoji: '🕷️', name: 'クモ', desc: 'ゆらゆら動いてねらいうち' },
-      { emoji: '🦠', name: 'カビ', desc: 'かたいよ！たくさん当てよう' },
+      { kind: 'CATERPILLAR', name: 'ハマキムシ', desc: 'ゆっくりおりてくるよ' },
+      { kind: 'SCORPION', name: 'サソリ', desc: 'かたくて2本のたまをうつよ！', isNew: true },
+      { kind: 'MOTH', name: 'アケビコノハ', desc: 'ななめに素早く飛んでくる' },
+      { kind: 'MITE', name: 'ハダニ', desc: 'ゆらゆら動いてねらいうち' },
+      { kind: 'MOLD', name: 'カビ', desc: 'かたいよ！たくさん当てよう' },
     ],
   },
   URA_FINAL: {
@@ -352,24 +385,81 @@ const STAGE_BRIEFING: Record<
     tagline: 'ほんとうの最終決戦！大魔王ドラゴンをたおそう！',
     headerGradient: 'from-rose-800 to-slate-950',
     accentText: 'text-rose-700',
-    bossEmoji: '🐉',
     bossAttackDesc: '8本の星の輪・5本のほのお・4れんメテオの最強ラスボス！',
     enemies: [
-      { emoji: '🕷️', name: 'クモ', desc: 'ゆらゆら動いてねらいうち' },
-      { emoji: '🦇', name: 'コウモリ', desc: 'ななめに素早く飛んでくる' },
-      { emoji: '🦂', name: 'サソリ', desc: 'かたくて2本のたまをうつ' },
-      { emoji: '🦠', name: 'カビ', desc: 'かたいよ！たくさん当てよう' },
+      { kind: 'STINKBUG', name: 'カメムシ', desc: 'たまを出してくるよ' },
+      { kind: 'MITE', name: 'ハダニ', desc: 'ゆらゆら動いてねらいうち' },
+      { kind: 'MOTH', name: 'アケビコノハ', desc: 'ななめに素早く飛んでくる' },
+      { kind: 'SCORPION', name: 'サソリ', desc: 'かたくて2本のたまをうつ' },
+      { kind: 'MOLD', name: 'カビ', desc: 'かたいよ！たくさん当てよう' },
     ],
   },
 };
 
-const FRUIT_GUIDE = [
-  { icon: '🍎', name: 'ふじ', shortDesc: '元気回復', flip: false },
-  { icon: '🍏', name: '王林', shortDesc: 'パワーUP', flip: false },
-  { icon: '🍑', name: 'もも', shortDesc: '川でスピードUP', flip: true },
-] as const;
+function EnemyGuide({ stage, rush, bossFirst, badge }: {
+  stage: GameStage;
+  rush: boolean;
+  bossFirst?: boolean;
+  badge?: string;
+}) {
+  const { enemies, bossAttackDesc } = STAGE_BRIEFING[stage];
+  const boss = (
+    <section className="flex gap-2 items-center rounded-xl border border-rose-100 bg-rose-50 p-2">
+      <img src={bossSprite(stage).src} alt="" className="size-11 shrink-0" />
+      <div>
+        <h3 className="flex flex-wrap items-center gap-x-1 text-xs font-extrabold text-rose-900">
+          <Shield size={14} /> ボス　{bossNames[stage]}
+          {badge && <span className="ml-auto text-[10px] text-amber-900">{badge}</span>}
+        </h3>
+        <p className="mt-0.5">{bossAttackDesc} 赤い帯の外へ逃げよう！</p>
+      </div>
+    </section>
+  );
+  return (
+    <div className="space-y-2 text-left text-[11px] sm:text-xs font-bold leading-snug text-slate-700">
+      {bossFirst && boss}
+      {!rush && enemies.length > 0 && (
+        <section>
+          <h3 className="mb-1 flex items-center gap-1 text-xs font-extrabold text-emerald-800">
+            <Bug size={15} /> このステージの敵
+          </h3>
+          <ul className="enemy-cards grid grid-cols-2 gap-1">
+            {enemies.map(enemy => (
+              <li key={enemy.kind} className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1.5">
+                <img className="size-8 shrink-0" src={pests[enemy.kind].src} alt="" />
+                <div>
+                  <strong className="text-slate-950">{enemy.name}</strong>
+                  {badge && enemy.isNew && <span className="ml-1 text-[9px] text-orange-700">NEW</span>}
+                  <p>{enemy.desc}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!bossFirst && boss}
+    </div>
+  );
+}
 
-export default function App() {
+const MISSIONS: Mission[] = [
+  ...farmMissions,
+  ...STAGES.map(stage => ({
+    key: stage,
+    title: BOSS_CONFIG[stage].name,
+    task: STAGES_JP[stage] + ' をクリア',
+    goal: 1,
+    icon: bossSprite(stage).src,
+    boss: true,
+  })),
+];
+
+export default function App({ playerName, initiallyMuted, onSwitch }: {
+  playerName: string | null;
+  initiallyMuted: boolean;
+  onSwitch: (muted: boolean) => void;
+}) {
+  const storage = usePlayerStorage();
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [gameState, setGameState] = useState<GameState>({
@@ -378,13 +468,39 @@ export default function App() {
     level: 1,
     time: 0,
     stageProgress: 0,
-    continuesLeft: MAX_CONTINUES,
+    continuesLeft: initialContinues('normal'),
     reviveToBoss: false,
   });
 
+  const [difficulty, setDifficulty] = useSaved<Difficulty>('orchard_difficulty', 'normal', (v) =>
+    Object.hasOwn(modes, v),
+  );
+  const mode = modes[difficulty];
+  const [sensitivity, setSensitivity] = useSaved(
+    'orchard_sensitivity',
+    100,
+    (v) => Number.isFinite(v) && v >= 60 && v <= 160,
+  );
+  const [menu, setMenu] = useState(false);
+  const [rush, setRush] = useState(false);
+  const [checkpoint, setCheckpoint] = useSaved<Checkpoint | null>('orchard_checkpoint_v1', null, validCheckpoint);
+  const { ratings, save: saveRating } = useRatings();
+  const [quizPool, setQuizPool] = useSaved<number[]>(
+    'orchard_quiz_v1',
+    [],
+    (v) => Array.isArray(v) && v.every((i) => Number.isInteger(i) && questions[i]),
+  );
+  const [question, setQuestion] = useState(questions[0]);
+  const [stars, setStars] = useState(0);
+  const runStats = useRef({ hits: 0, revived: false });
+  const special = useRef<{ zone?: Hazard; next: number; round: number; allowance: number }>({
+    next: 0,
+    round: 0,
+    allowance: 0,
+  });
   const [highScore, setHighScore] = useState<number>(() => {
     try {
-      const saved = Number(localStorage.getItem(HIGH_SCORE_KEY) || '0');
+      const saved = Number(storage.getItem(HIGH_SCORE_KEY) || '0');
       return Number.isFinite(saved) && saved > 0 ? saved : 0;
     } catch {
       return 0;
@@ -393,25 +509,36 @@ export default function App() {
 
   const [uraUnlocked, setUraUnlocked] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(URA_UNLOCKED_KEY) === 'true';
+      return storage.getItem(URA_UNLOCKED_KEY) === 'true';
     } catch {
       return false;
     }
   });
 
-  const [fruitBank, setFruitBank] = useState<number>(() => {
+  const [farmName, setFarmName] = useSaved('orchard_farm_name_v1', '', validFarmName);
+  const [farmOpen, setFarmOpen] = useState(false);
+  const [selectedTitle, setSelectedTitle] = useSaved('orchard_title_v1', 'farmer', v => typeof v === 'string');
+  const [seenTitles, setSeenTitles] = useSaved<string[]>('orchard_seen_titles_v1', ['farmer'], Array.isArray);
+  const [rushWon, setRushWon] = useSaved('orchard_rush_win_v1', false, v => typeof v === 'boolean');
+  // The shop and orchard spend from the same balance. Keep both values in one
+  // update so a repeated confirmation cannot buy a level twice.
+  const [{balance: fruitBank, level: farmLevel}, setFarm] = useState(() => {
     try {
-      const saved = Number(localStorage.getItem(FRUIT_BANK_KEY) || '0');
-      return Number.isFinite(saved) && saved >= 0 ? Math.floor(saved) : 0;
+      const saved = Number(storage.getItem(FRUIT_BANK_KEY));
+      const level = Number(storage.getItem(FARM_LEVEL_KEY));
+      return {
+        balance: Number.isFinite(saved) && saved >= 0 ? Math.floor(saved) : 0,
+        level: Number.isInteger(level) && farmSteps[level] ? level : 0,
+      };
     } catch {
-      return 0;
+      return {balance: 0, level: 0};
     }
   });
 
   const [totalScore, setTotalScore] = useState<number>(() => {
     try {
-      const savedTotal = Number(localStorage.getItem(TOTAL_SCORE_KEY) || '0');
-      const savedHigh = Number(localStorage.getItem(HIGH_SCORE_KEY) || '0');
+      const savedTotal = Number(storage.getItem(TOTAL_SCORE_KEY) || '0');
+      const savedHigh = Number(storage.getItem(HIGH_SCORE_KEY) || '0');
       const validTotal = Number.isFinite(savedTotal) && savedTotal > 0 ? Math.floor(savedTotal) : 0;
       const validHigh = Number.isFinite(savedHigh) && savedHigh > 0 ? Math.floor(savedHigh) : 0;
       return Math.max(validTotal, validHigh);
@@ -422,10 +549,10 @@ export default function App() {
 
   const [upgrades, setUpgrades] = useState<PermanentUpgrades>(() => {
     try {
-      const raw = localStorage.getItem(UPGRADES_KEY);
+      const raw = storage.getItem(UPGRADES_KEY);
       if (!raw) return DEFAULT_UPGRADES;
       const parsed = JSON.parse(raw) as Partial<PermanentUpgrades>;
-      const validIds: DroneId[] = ['STANDARD', 'SPEEDSTER', 'MAGNET', 'GUARD'];
+      const validIds = DRONE_CATALOG.map(d => d.id);
       const unlocked = Array.isArray(parsed.unlockedDrones)
         ? parsed.unlockedDrones.filter((id): id is DroneId => validIds.includes(id))
         : ['STANDARD'];
@@ -446,7 +573,7 @@ export default function App() {
 
   const [loadout, setLoadout] = useState<ShopLoadout>(() => {
     try {
-      const raw = localStorage.getItem(LOADOUT_KEY);
+      const raw = storage.getItem(LOADOUT_KEY);
       if (!raw) return DEFAULT_LOADOUT;
       const parsed = JSON.parse(raw) as Partial<ShopLoadout>;
       return {
@@ -461,7 +588,8 @@ export default function App() {
   });
 
   const [showShop, setShowShop] = useState<boolean>(false);
-  const [showGuide, setShowGuide] = useState<boolean>(false);
+  const [showTouchGuide, setShowTouchGuide] = useState(() => shouldShowTouchGuide(storage));
+  const [showGuide, setShowGuide] = useState<'HOWTO' | 'BADGES' | null>(null);
   const [feverActive, setFeverActive] = useState<boolean>(false);
   const [stageClearBonus, setStageClearBonus] = useState<{
     bugs: number;
@@ -470,7 +598,8 @@ export default function App() {
     rank: string;
   } | null>(null);
 
-  const [isMuted, setIsMuted] = useState<boolean>(() => soundManager.isMuted());
+  const [isMuted, setIsMuted] = useSaved('apple_catch_muted', initiallyMuted, v => typeof v === 'boolean');
+  useEffect(() => { soundManager.setMuted(isMuted); }, [isMuted]);
   const [isPaused, setIsPaused] = useState<boolean>(false);
   const isPausedRef = useRef<boolean>(false);
   const loadoutRef = useRef<ShopLoadout>(loadout);
@@ -478,6 +607,10 @@ export default function App() {
   const feverActiveRef = useRef<boolean>(false);
   const totalScoreRef = useRef<number>(totalScore);
 
+  const bossIntro = useRef(0);
+  const [announcingBoss, setAnnouncingBoss] = useState(false);
+  const { harvest, collect } = useHarvest();
+  const { record, badges, notice } = useMissions(MISSIONS, isPaused || announcingBoss);
   const canPause = gameState.status === 'PLAYING' || gameState.status === 'BOSS_BATTLE';
 
   useEffect(() => {
@@ -487,7 +620,7 @@ export default function App() {
   useEffect(() => {
     loadoutRef.current = loadout;
     try {
-      localStorage.setItem(LOADOUT_KEY, JSON.stringify(loadout));
+      storage.setItem(LOADOUT_KEY, JSON.stringify(loadout));
     } catch {
       // ignore storage errors
     }
@@ -496,7 +629,7 @@ export default function App() {
   useEffect(() => {
     upgradesRef.current = upgrades;
     try {
-      localStorage.setItem(UPGRADES_KEY, JSON.stringify(upgrades));
+      storage.setItem(UPGRADES_KEY, JSON.stringify(upgrades));
     } catch {
       // ignore storage errors
     }
@@ -504,36 +637,58 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(FRUIT_BANK_KEY, String(fruitBank));
+      storage.setItem(FRUIT_BANK_KEY, String(fruitBank));
+      storage.setItem(FARM_LEVEL_KEY, String(farmLevel));
     } catch {
       // ignore storage errors
     }
-  }, [fruitBank]);
+  }, [fruitBank, farmLevel]);
 
   useEffect(() => {
     totalScoreRef.current = totalScore;
     try {
-      localStorage.setItem(TOTAL_SCORE_KEY, String(totalScore));
+      storage.setItem(TOTAL_SCORE_KEY, String(totalScore));
     } catch {
       // ignore storage errors
     }
   }, [totalScore]);
 
   const earnFruit = useCallback((amount = 1) => {
-    setFruitBank(prev => prev + amount);
+    setFarm(prev => ({ ...prev, balance: prev.balance + amount }));
   }, []);
 
-  const spendFruit = useCallback((cost: number): boolean => {
-    let ok = false;
-    setFruitBank(prev => {
-      if (prev >= cost) {
-        ok = true;
-        return prev - cost;
-      }
-      return prev;
-    });
-    return ok;
+  const daily = useDaily(earnFruit);
+  const dailyTick = daily.tick;
+  const cleared = STAGES.filter((stage) => badges.some((b) => b.key === stage && b.earned));
+  const mastered = cleared.length === STAGES.length;
+  useEffect(() => {
+    if (mastered)
+      setUpgrades((prev) =>
+        prev.unlockedDrones.includes('AURORA')
+          ? prev
+          : {
+              ...prev,
+              unlockedDrones: [...prev.unlockedDrones, 'AURORA'],
+            },
+      );
+  }, [mastered]);
+
+  const spendFruit = useCallback((cost: number) => {
+    setFarm(prev => prev.balance < cost ? prev : { ...prev, balance: prev.balance - cost });
   }, []);
+
+  const titles = useMemo(() => farmTitles(badges, ratings, Object.keys(harvest).length, farmLevel, rushWon),
+    [badges, ratings, harvest, farmLevel, rushWon]);
+  const activeTitle = titles.find(t => t.earned && t.id === selectedTitle) ?? titles[0];
+  const unread = useMemo(
+    () => titles.filter(t => t.earned && !seenTitles.includes(t.id)).map(t => t.id),
+    [titles, seenTitles],
+  );
+  function advanceFarm() {
+    if (!growFarm(farmLevel, fruitBank)) return;
+    setFarm(prev => prev.level === farmLevel ? growFarm(prev.level, prev.balance) ?? prev : prev);
+    soundManager.playLevelUp();
+  }
 
   const handleBuyShield = useCallback(() => {
     if (fruitBank < SHOP_ITEM_COSTS.SHIELD || loadout.shieldCharges >= MAX_SHIELD_CHARGES) return;
@@ -577,7 +732,7 @@ export default function App() {
   }, [fruitBank, loadout.miniDrones, spendFruit]);
 
   const handleBuyContinue = useCallback(() => {
-    if (fruitBank < SHOP_ITEM_COSTS.CONTINUE || gameState.continuesLeft >= MAX_CONTINUES_CAP) {
+    if (difficulty === 'hard' || fruitBank < SHOP_ITEM_COSTS.CONTINUE || gameState.continuesLeft >= MAX_CONTINUES_CAP) {
       return;
     }
     soundManager.unlock();
@@ -587,7 +742,7 @@ export default function App() {
       ...prev,
       continuesLeft: Math.min(MAX_CONTINUES_CAP, prev.continuesLeft + 1),
     }));
-  }, [fruitBank, gameState.continuesLeft, spendFruit]);
+  }, [difficulty, fruitBank, gameState.continuesLeft, spendFruit]);
 
   const handleBuyStartPower = useCallback(() => {
     if (upgrades.startPowerBonus >= MAX_START_POWER_BONUS) return;
@@ -608,7 +763,6 @@ export default function App() {
       setPlayer(prev => {
         const nextLevel = Math.min(MAX_WEAPON_LEVEL, prev.weaponLevel + 1);
         const updated = { ...prev, weaponLevel: nextLevel };
-        playerRef.current = updated;
         return updated;
       });
     }
@@ -617,7 +771,7 @@ export default function App() {
   const handleUnlockOrSelectDrone = useCallback(
     (id: DroneId) => {
       const spec = DRONE_CATALOG.find(d => d.id === id);
-      if (!spec) return;
+      if (!spec || (id === 'AURORA' && !upgrades.unlockedDrones.includes(id))) return;
       soundManager.unlock();
       const alreadyUnlocked = upgrades.unlockedDrones.includes(id);
       if (alreadyUnlocked) {
@@ -637,19 +791,14 @@ export default function App() {
       // Apply selected drone stats cleanly if currently between stages
       const nextMaxHp = id === 'GUARD' ? 115 : 100;
       const baseSpeed = (isUraStage(gameState.stage) ? 7.5 : 6) + (id === 'SPEEDSTER' ? 2.0 : 0);
-      setPlayer(prev => {
-        const updated = {
-          ...prev,
-          maxHealth: nextMaxHp,
-          health: Math.min(nextMaxHp, Math.max(prev.health, id === 'GUARD' ? nextMaxHp : prev.health)),
-          speed: baseSpeed,
-        };
-        playerRef.current = updated;
-        return updated;
-      });
-      if (id === 'GUARD') {
-        setLoadout(prev => ({ ...prev, shieldCharges: Math.max(prev.shieldCharges, 1) }));
-      }
+      // Changing equipment keeps the current HP ratio. Guard's shield is
+      // granted at takeoff, so switching aircraft cannot refill either stat.
+      setPlayer(prev => ({
+        ...prev,
+        maxHealth: nextMaxHp,
+        health: prev.health > 0 ? Math.max(1, Math.round(prev.health * nextMaxHp / prev.maxHealth)) : 0,
+        speed: baseSpeed,
+      }));
     },
     [fruitBank, upgrades.unlockedDrones, spendFruit, gameState.stage]
   );
@@ -668,9 +817,8 @@ export default function App() {
       isPausedRef.current = next;
       if (next) {
         entitiesRef.current.keys.clear();
-        entitiesRef.current.lastTouchPos = null;
       } else {
-        setShowGuide(false);
+        setShowGuide(null);
         entitiesRef.current.lastFrameTime = performance.now();
       }
       return next;
@@ -683,7 +831,7 @@ export default function App() {
     soundManager.playButtonClick();
     isPausedRef.current = false;
     setIsPaused(false);
-    setShowGuide(false);
+    setShowGuide(null);
     entitiesRef.current.lastFrameTime = performance.now();
   }, []);
 
@@ -692,33 +840,41 @@ export default function App() {
     soundManager.playButtonClick();
     isPausedRef.current = false;
     setIsPaused(false);
-    setShowGuide(false);
+    setShowGuide(null);
     setShowShop(false);
+    setRush(false);
+    setMenu(false);
+    special.current.zone=undefined;
     entitiesRef.current.keys.clear();
-    entitiesRef.current.lastTouchPos = null;
     entitiesRef.current.enemies = [];
     entitiesRef.current.bullets = [];
     entitiesRef.current.apples = [];
     entitiesRef.current.particles = [];
     entitiesRef.current.floatingTexts = [];
     entitiesRef.current.bossSpawned = false;
+    bossIntro.current = 0;
+    setAnnouncingBoss(false);
     setGameState({
       status: 'START',
       stage: 'SPRING',
       level: 1,
       time: 0,
       stageProgress: 0,
-      continuesLeft: MAX_CONTINUES,
+      continuesLeft: initialContinues('normal'),
       reviveToBoss: false,
     });
   }, []);
 
   useEffect(() => {
-    if (gameState.status === 'PLAYING') {
+    if (gameState.status === 'START' || gameState.status === 'STAGE_INTRO') {
+      setIsPaused(false);
+      isPausedRef.current = false;
+      void soundManager.startOpening('TITLE');
+    } else if (gameState.status === 'PLAYING') {
       if (isPaused) {
         soundManager.pauseBgm();
       } else {
-        soundManager.startBgm(gameState.stage);
+        soundManager.startBgm(gameState.stage === 'KING' ? 'BOSS' : gameState.stage);
         soundManager.resumeBgm();
       }
     } else if (gameState.status === 'BOSS_BATTLE') {
@@ -728,7 +884,7 @@ export default function App() {
         soundManager.startBgm(isUraStage(gameState.stage) ? 'URA_BOSS' : 'BOSS');
         soundManager.resumeBgm();
       }
-    } else if (gameState.status === 'STAGE_CLEAR') {
+    } else if (gameState.status === 'QUIZ') {
       setIsPaused(false);
       isPausedRef.current = false;
       soundManager.stopBgm();
@@ -736,11 +892,14 @@ export default function App() {
       if (gameState.stage === 'FINAL') {
         setUraUnlocked(true);
         try {
-          localStorage.setItem(URA_UNLOCKED_KEY, 'true');
+          storage.setItem(URA_UNLOCKED_KEY, 'true');
         } catch {
           // ignore storage errors
         }
       }
+    } else if(gameState.status==='RUSH_CLEAR'){
+      soundManager.stopBgm();
+      soundManager.playGrandFanfare();
     } else if (gameState.status === 'ENDING') {
       setIsPaused(false);
       isPausedRef.current = false;
@@ -770,7 +929,7 @@ export default function App() {
     };
   }, []);
 
-  const [player, setPlayer] = useState<Player>({
+  const [player, setPlayerState] = useState<Player>({
     id: 'player',
     x: CANVAS_WIDTH / 2,
     y: CANVAS_HEIGHT - 100,
@@ -803,7 +962,6 @@ export default function App() {
     spawnTimer: number;
     stageTimer: number;
     bgOffset: number;
-    lastTouchPos: { x: number; y: number } | null;
     screenShake: number;
     damageFlash: number;
     invincibleUntil: number;
@@ -826,7 +984,6 @@ export default function App() {
     spawnTimer: 0,
     stageTimer: 0,
     bgOffset: 0,
-    lastTouchPos: null,
     screenShake: 0,
     damageFlash: 0,
     invincibleUntil: 0,
@@ -839,26 +996,66 @@ export default function App() {
   });
 
   const playerRef = useRef<Player>(player);
+  // A slow display can run multiple simulation steps before React renders.
+  // Each step must see all previous movement, damage and pickups immediately.
+  const setPlayer = useCallback((action: React.SetStateAction<Player>) => {
+    const next = typeof action === 'function' ? action(playerRef.current) : action;
+    playerRef.current = next;
+    setPlayerState(next);
+  }, []);
+  const dragHandlers = useDroneDrag(
+    canPause && !isPaused && !announcingBoss, sensitivity/100, canvasRef, setPlayer,
+  );
 
   useEffect(() => {
-    playerRef.current = player;
     if (player.score > highScore) {
       setHighScore(player.score);
       try {
-        localStorage.setItem(HIGH_SCORE_KEY, String(player.score));
+        storage.setItem(HIGH_SCORE_KEY, String(player.score));
       } catch {
         // ignore storage errors
       }
     }
   }, [player, highScore]);
 
-  const startRun = (startingStage: GameStage, startWeaponLevel: number) => {
+  // The briefing can change through purchases. Flight position and damage
+  // must never overwrite the departure snapshot while the stage is running.
+  const departure = useRef<Checkpoint | null>(null);
+  const briefingPlayer = gameState.status === 'STAGE_INTRO' ? player : null;
+  useEffect(() => {
+    const { stage, status, continuesLeft } = gameState;
+    if (briefingPlayer) {
+      departure.current = checkpointFor(stage, difficulty, rush, continuesLeft, upgrades, briefingPlayer);
+      setCheckpoint(departure.current);
+    } else if (rush && status === 'PLAYING' && departure.current?.stage !== stage) {
+      // Subsequent boss rush rounds skip the briefing.
+      departure.current = checkpointFor(stage, difficulty, true, continuesLeft, upgrades, playerRef.current);
+      setCheckpoint(departure.current);
+    } else if (status === 'GAMEOVER') {
+      // Returning via the title after a loss costs the same heart as reviving.
+      const entry = departure.current;
+      setCheckpoint(entry && continuesLeft > 0 ? { ...entry, continuesLeft: continuesLeft - 1 } : null);
+    } else if ((status === 'VICTORY' && (stage === 'URA_FINAL' || stage === 'KING')) || status === 'ENDING' || status === 'RUSH_CLEAR') {
+      setCheckpoint(null);
+    }
+  }, [briefingPlayer, gameState.status, gameState.stage, gameState.continuesLeft, difficulty, rush, upgrades, setCheckpoint]);
+
+  const startRun = (startingStage: GameStage, startWeaponLevel: number, bossRush=false, saved?: Checkpoint) => {
+    if (!saved && checkpoint && gameState.status === 'START' &&
+        !window.confirm('今の「つづきから」を上書きして、新しく始めますか？')) return;
+    if (saved) {
+      setDifficulty(saved.difficulty);
+      setShowTouchGuide(false);
+    }
+    setMenu(false);
+    setRush(bossRush);
+    special.current.zone=undefined;
     soundManager.unlock();
     soundManager.playButtonClick();
     isPausedRef.current = false;
     setIsPaused(false);
     setShowShop(false);
-    setShowGuide(false);
+    setShowGuide(null);
     setFeverActive(false);
     setStageClearBonus(null);
     feverActiveRef.current = false;
@@ -877,14 +1074,14 @@ export default function App() {
       setLoadout(prev => ({ ...prev, shieldCharges: Math.max(prev.shieldCharges, 1) }));
     }
 
-    const stageIdx = STAGES.indexOf(startingStage);
+
     setGameState({
       status: 'STAGE_INTRO',
       stage: startingStage,
-      level: stageIdx + 1,
+      level: STAGE_BRIEFING[startingStage].stageNum,
       time: 0,
       stageProgress: 0,
-      continuesLeft: MAX_CONTINUES,
+      continuesLeft: saved?.continuesLeft ?? initialContinues(difficulty),
       reviveToBoss: false,
     });
     const nextPlayer: Player = {
@@ -905,8 +1102,7 @@ export default function App() {
       bugsDefeated: 0,
       stageBugsDefeated: 0,
     };
-    playerRef.current = nextPlayer;
-    setPlayer(nextPlayer);
+    setPlayer(saved ? resumePlayer(nextPlayer, saved, curUpgrades) : nextPlayer);
     entitiesRef.current = {
       enemies: [],
       bullets: [],
@@ -920,7 +1116,6 @@ export default function App() {
       spawnTimer: 0,
       stageTimer: 0,
       bgOffset: 0,
-      lastTouchPos: null,
       screenShake: 0,
       damageFlash: 0,
       invincibleUntil: 0,
@@ -933,10 +1128,16 @@ export default function App() {
     };
   };
 
+  const helpers = useRef({ taken: new Set<Friend>(), until: 0, nextHit: 0 });
   const startGame = () => startRun('SPRING', 1);
-  const startUraGame = () => startRun('URA_SPRING', 5);
+  const chooseStage = (stage: GameStage, bossRush: boolean, saved?: Checkpoint) => {
+    if (stage === 'KING' && (!mastered || bossRush)) return;
+    startRun(stage, bossRush ? 5 : Math.min(8, STAGE_BRIEFING[stage].stageNum), bossRush, saved);
+  };
 
   const beginStagePlay = useCallback(() => {
+    runStats.current={hits:0,revived:false};
+    special.current = { next: FIELD_STRIKE_INTERVAL, round: 0, allowance: 0 };
     soundManager.unlock();
     soundManager.playButtonClick();
     isPausedRef.current = false;
@@ -950,12 +1151,12 @@ export default function App() {
       setLoadout(prev => ({ ...prev, shieldCharges: Math.max(prev.shieldCharges, 1) }));
     }
 
-    playerRef.current = { ...playerRef.current, stageBugsDefeated: 0 };
     setPlayer(prev => ({ ...prev, stageBugsDefeated: 0 }));
 
     entitiesRef.current.lastFrameTime = performance.now();
+    helpers.current = { taken: new Set(), until: 0, nextHit: 0 };
     entitiesRef.current.elapsedMs = 0;
-    entitiesRef.current.stageTimer = 0;
+    entitiesRef.current.stageTimer = rush || gameState.stage === 'KING' ? STAGE_DURATION_MS[gameState.stage] : 0;
     entitiesRef.current.spawnTimer = 0;
     entitiesRef.current.enemies = [];
     entitiesRef.current.bullets = [];
@@ -969,7 +1170,7 @@ export default function App() {
     entitiesRef.current.comboExpiresAt = 0;
     entitiesRef.current.bossSpawned = false;
     setGameState(prev => ({ ...prev, status: 'PLAYING', stageProgress: 0, reviveToBoss: false }));
-  }, []);
+  }, [rush,gameState.stage]);
 
   const spawnBoss = (stage: GameStage) => {
     if (entitiesRef.current.bossSpawned || entitiesRef.current.enemies.some(e => e.isBoss)) {
@@ -977,6 +1178,12 @@ export default function App() {
     }
     entitiesRef.current.bossSpawned = true;
     const cfg = BOSS_CONFIG[stage];
+    const maxHp = Math.round(cfg.hp * mode.hp * (rush ? 0.78 : 1));
+    special.current = {
+      next: entitiesRef.current.elapsedMs + 3700,
+      round: 0,
+      allowance: maxHp / mode.pressure,
+    };
     const boss: Enemy = {
       id: 'boss-' + stage,
       x: CANVAS_WIDTH / 2,
@@ -984,10 +1191,10 @@ export default function App() {
       width: 120,
       height: 120,
       type: 'BOSS',
-      health: cfg.hp,
-      maxHealth: cfg.hp,
-      speed: cfg.speed,
-      vx: cfg.speed,
+      health: maxHp,
+      maxHealth: maxHp,
+      speed: cfg.speed*mode.pace,
+      vx: cfg.speed*mode.pace,
       vy: 2.5,
       scoreValue: isUraStage(stage) ? 8000 : 5000,
       lastShotTime: entitiesRef.current.elapsedMs,
@@ -996,6 +1203,8 @@ export default function App() {
     };
     entitiesRef.current.enemies.push(boss);
     entitiesRef.current.spawnTimer = 0;
+    bossIntro.current = BOSS_INTRO_MS;
+    setAnnouncingBoss(true);
     soundManager.playBossAppear();
     setGameState(prev => ({ ...prev, status: 'BOSS_BATTLE' }));
   };
@@ -1004,6 +1213,8 @@ export default function App() {
     if (gameState.continuesLeft <= 0) return;
     soundManager.unlock();
     soundManager.playRevive();
+    runStats.current.revived=true;
+    special.current = { next: FIELD_STRIKE_INTERVAL, round: 0, allowance: 0 };
     isPausedRef.current = false;
     setIsPaused(false);
     setShowShop(false);
@@ -1021,10 +1232,10 @@ export default function App() {
       y: CANVAS_HEIGHT - 100,
       health: playerRef.current.maxHealth,
     };
-    playerRef.current = restoredPlayer;
     setPlayer(restoredPlayer);
 
     entitiesRef.current.lastFrameTime = performance.now();
+    helpers.current = { taken: new Set(), until: 0, nextHit: 0 };
     entitiesRef.current.elapsedMs = 0;
     entitiesRef.current.stageTimer = 0;
     entitiesRef.current.spawnTimer = 0;
@@ -1051,28 +1262,11 @@ export default function App() {
     ];
 
     if (gameState.reviveToBoss) {
-      entitiesRef.current.bossSpawned = true;
-      const cfg = BOSS_CONFIG[gameState.stage];
-      entitiesRef.current.enemies.push({
-        id: 'boss-' + gameState.stage + '-' + Date.now(),
-        x: CANVAS_WIDTH / 2,
-        y: -100,
-        width: 120,
-        height: 120,
-        type: 'BOSS',
-        health: cfg.hp,
-        maxHealth: cfg.hp,
-        speed: cfg.speed,
-        vx: cfg.speed,
-        vy: 2.5,
-        scoreValue: isUraStage(gameState.stage) ? 8000 : 5000,
-        lastShotTime: 0,
-        isBoss: true,
-        shotCount: 0,
-      });
+      entitiesRef.current.stageTimer = STAGE_DURATION_MS[gameState.stage];
+      entitiesRef.current.bossSpawned = false;
+      spawnBoss(gameState.stage);
       setGameState(prev => ({
         ...prev,
-        status: 'BOSS_BATTLE',
         continuesLeft: Math.max(0, prev.continuesLeft - 1),
       }));
     } else {
@@ -1087,14 +1281,10 @@ export default function App() {
   };
 
   const spawnEnemy = (stage: GameStage) => {
-    let types: EnemyType[] = ['CATERPILLAR'];
-    if (stage === 'SUMMER') types = ['CATERPILLAR', 'STINKBUG'];
-    else if (stage === 'AUTUMN') types = ['CATERPILLAR', 'STINKBUG', 'BIRD'];
-    else if (stage === 'FINAL') types = ['CATERPILLAR', 'STINKBUG', 'BIRD', 'MOLD'];
-    else if (stage === 'URA_SPRING') types = ['SPIDER', 'SPIDER', 'STINKBUG', 'CATERPILLAR'];
-    else if (stage === 'URA_SUMMER') types = ['BAT', 'BAT', 'SPIDER', 'BIRD', 'STINKBUG'];
-    else if (stage === 'URA_AUTUMN') types = ['SCORPION', 'BAT', 'SPIDER', 'CATERPILLAR', 'MOLD'];
-    else if (stage === 'URA_FINAL') types = ['SCORPION', 'BAT', 'SPIDER', 'MOLD', 'STINKBUG'];
+    if (stage === 'KING') return;
+    const types: EnemyType[] = STAGE_BRIEFING[stage].enemies.map(enemy => enemy.kind);
+    if (stage === 'URA_SPRING') types.push('MITE');
+    if (stage === 'URA_SUMMER') types.push('MOTH');
 
     const type = types[Math.floor(Math.random() * types.length)];
     const x = Math.random() * (CANVAS_WIDTH - 120) + 95;
@@ -1102,16 +1292,16 @@ export default function App() {
     const stageIdx = STAGES.indexOf(stage);
     const healthMult = 1 + Math.min(stageIdx, 4) * 0.5 + Math.max(0, stageIdx - 4) * 0.28;
     const baseHp =
-      type === 'MOLD'
+      type === 'MOLD' || type === 'ICE'
         ? 18
         : type === 'SCORPION'
         ? 15
-        : type === 'SPIDER'
+        : type === 'MITE'
         ? 8
         : type === 'BIRD'
         ? 7
         : 6;
-    const hp = Math.ceil(baseHp * healthMult);
+    const hp = Math.ceil(baseHp * healthMult * mode.hp * (stageIdx>=4 ? 1.12 : 1));
 
     const enemy: Enemy = {
       id: Math.random().toString(36).substr(2, 9),
@@ -1122,21 +1312,21 @@ export default function App() {
       type,
       health: hp,
       maxHealth: hp,
-      speed: type === 'BIRD' ? 9.8 : type === 'BAT' ? 6.3 : 3.2,
+      speed: type === 'BIRD' || type === 'ICICLE' ? 9.8 : type === 'MOTH' ? 6.3 : 3.2,
       vx: 0,
-      vy: type === 'BIRD' ? 9.8 : type === 'BAT' ? 5.8 : 3.2,
-      scoreValue: type === 'SCORPION' || type === 'MOLD' ? 240 : type === 'SPIDER' || type === 'BAT' ? 170 : 110,
+      vy: type === 'BIRD' || type === 'ICICLE' ? 9.8 : type === 'MOTH' ? 5.8 : 3.2,
+      scoreValue: type === 'SCORPION' || type === 'MOLD' || type === 'ICE' ? 240 : type === 'MITE' || type === 'MOTH' ? 170 : 110,
       lastShotTime: entitiesRef.current.elapsedMs - 700,
       spawnX: x,
       phase: Math.random() * Math.PI * 2,
     };
 
-    if (type === 'STINKBUG') {
+    if (type === 'STINKBUG' || type === 'SNOWBALL') {
       enemy.vy = 2.5;
       enemy.vx = (Math.random() - 0.5) * 3;
-    } else if (type === 'SPIDER') {
+    } else if (type === 'MITE') {
       enemy.vy = 2.2;
-    } else if (type === 'BAT') {
+    } else if (type === 'MOTH') {
       const dir = playerRef.current.x > x ? 1 : -1;
       enemy.vx = dir * (2.6 + Math.random() * 1.6);
       enemy.vy = 5.4;
@@ -1145,19 +1335,12 @@ export default function App() {
       enemy.vx = (Math.random() - 0.5) * 1.6;
     }
 
+    enemy.vy*=mode.pace;
+    enemy.vx*=mode.pace;
     entitiesRef.current.enemies.push(enemy);
   };
 
-  const spawnApple = (x?: number, y?: number) => {
-    const rand = Math.random();
-    let type: AppleType;
-    
-    if (rand < 0.58) {
-      type = 'FUJI';
-    } else {
-      type = 'ORIN';
-    }
-    
+  const spawnApple = (x?: number, y?: number, type: Exclude<Apple['type'], 'PEACH'> = Math.random() < .03 ? 'GOLD' : chooseApple(Math.random())) => {
     const apple: Apple = {
       id: Math.random().toString(36).substr(2, 9),
       x: x !== undefined ? x : Math.random() * (CANVAS_WIDTH - 110) + 95, // Avoid river
@@ -1165,6 +1348,7 @@ export default function App() {
       width: 30,
       height: 30,
       type,
+      item: seasonalItem(gameState.stage, type, entitiesRef.current.stageTimer / STAGE_DURATION_MS[gameState.stage]),
       health: 1,
       isFalling: true,
     };
@@ -1174,11 +1358,12 @@ export default function App() {
   const spawnPeach = () => {
     const peach: Apple = {
       id: Math.random().toString(36).substr(2, 9),
-      x: Math.random() * 50 + 15, // Inside river
+      x: peachSpawnX(Math.random()),
       y: -30,
       width: 35,
       height: 35,
       type: 'PEACH',
+      item: seasonalItem(gameState.stage, 'PEACH', 0),
       health: 1,
       isFalling: true,
     };
@@ -1232,7 +1417,7 @@ export default function App() {
         spawnFloatingText(
           CANVAS_WIDTH / 2,
           Math.max(115, p.y - 76),
-          `${nextRank.emoji} ランクアップ！${nextRank.title}！（🍎+5）`,
+          `${nextRank.emoji} ランクアップ！${nextRank.title}！（コイン+5）`,
           '#fef08a'
         );
       }
@@ -1250,6 +1435,10 @@ export default function App() {
 
       refs.bugCombo = now <= refs.comboExpiresAt ? refs.bugCombo + 1 : 1;
       refs.comboExpiresAt = now + COMBO_WINDOW_MS;
+      record('combo', refs.bugCombo);
+      if (!e.isBoss) record('bugs');
+      else if (!rush && gameState.stage !== 'KING') record(gameState.stage);
+      dailyTick(e.isBoss?'boss':'bugs');
       const comboMult = getComboMultiplier(refs.bugCombo);
       const killScore = Math.round(e.scoreValue * comboMult);
 
@@ -1275,7 +1464,7 @@ export default function App() {
         const milestoneIndex = nextBugs / BUG_MILESTONE_STEP;
         const milestoneScore = 1000 * milestoneIndex;
         bonusScore += milestoneScore;
-        bonusHp += 8;
+        bonusHp += 4;
         earnFruit(3);
 
         if (nextLevel < MAX_WEAPON_LEVEL) {
@@ -1292,7 +1481,7 @@ export default function App() {
             nextOverboost += 1;
             nextExp = 0;
             bonusScore += 2000;
-            bonusHp += 10;
+            bonusHp += 4;
             earnFruit(2);
             didMilestoneOverboost = true;
           }
@@ -1303,7 +1492,7 @@ export default function App() {
         spawnFloatingText(
           p.x,
           Math.max(64, p.y - 52),
-          `🐛 ${nextBugs}匹たいじ！ 🍎+3 & +${milestoneScore.toLocaleString()}`,
+          `💥 ${nextBugs}体撃破！ コイン+3 & +${milestoneScore.toLocaleString()}`,
           '#86efac'
         );
         if (didMilestoneLevelUp) {
@@ -1320,7 +1509,7 @@ export default function App() {
           spawnFloatingText(
             p.x,
             Math.max(88, p.y - 78),
-            `🌟 オーバーブースト MAX+${nextOverboost}！（🍎+2）`,
+            `🌟 オーバーブースト MAX+${nextOverboost}！（コイン+2）`,
             '#fef08a'
           );
         }
@@ -1332,10 +1521,10 @@ export default function App() {
         const stageFruitBonus = Math.min(8, Math.max(1, Math.floor(nextStageBugs / 6)));
         const rank =
           nextStageBugs >= 35
-            ? '虫マスター！'
+            ? '農園防衛名人'
             : nextStageBugs >= 22
-            ? 'すご腕ハンター'
-            : 'がんばったね';
+            ? '凄腕の狩人'
+            : '農園の助っ人';
         bonusScore += stageScoreBonus;
         earnFruit(stageFruitBonus);
         setStageClearBonus({
@@ -1355,24 +1544,85 @@ export default function App() {
           fruits: p.scoreBreakdown.fruits,
           bonus: p.scoreBreakdown.bonus + bonusScore,
         },
-        health: Math.min(p.maxHealth, p.health + bonusHp),
+        health: Math.min(p.maxHealth, p.health + recovery(bonusHp, difficulty)),
         weaponLevel: nextLevel,
         weaponExp: nextExp,
         overboostLevel: nextOverboost,
         bugsDefeated: nextBugs,
         stageBugsDefeated: nextStageBugs,
       };
-      playerRef.current = updatedPlayer;
       setPlayer(updatedPlayer);
       recordScoreGain(gainedScore);
     },
-    [earnFruit, recordScoreGain]
+    [earnFruit, recordScoreGain, gameState.stage, record, dailyTick, rush, difficulty]
   );
+
+  const finishBoss = useCallback(() => {
+    soundManager.playBossDefeat();
+    const rating = starsFor(runStats.current.hits, runStats.current.revived);
+    if (!rush) {
+      saveRating(gameState.stage, difficulty, rating);
+      const draw = shuffledQuiz(quizPool);
+      setQuizPool(draw.pool);
+      setQuestion(draw.question);
+    }
+    setStars(rating);
+    special.current.zone = undefined;
+    bossIntro.current = 0;
+    setFeverActive(false);
+    entitiesRef.current.keys.clear();
+    entitiesRef.current.screenShake = 0;
+    entitiesRef.current.enemies = [];
+    entitiesRef.current.bullets = [];
+    if (gameState.stage === 'URA_FINAL') {
+      setLoadout(DEFAULT_LOADOUT);
+      if (rush) setRushWon(true);
+    }
+    setGameState((prev) => ({ ...prev, status: 'VICTORY' }));
+  }, [gameState.stage, rush, difficulty, saveRating, quizPool, setQuizPool, setRushWon]);
+
+  // Boss rush skips the orchard, shops and quizzes between fights.
+  useEffect(() => {
+    if (gameState.status !== 'VICTORY') return;
+    const timer = window.setTimeout(() => {
+      if (!rush || gameState.stage === 'URA_FINAL') {
+        setGameState((prev) => ({ ...prev, status: rush ? 'RUSH_CLEAR' : 'QUIZ' }));
+        return;
+      }
+      const next = STAGES.indexOf(gameState.stage) + 1;
+      const refs = entitiesRef.current;
+      refs.apples = [];
+      refs.particles = [];
+      refs.floatingTexts = [];
+      refs.stageTimer = STAGE_DURATION_MS[STAGES[next]];
+      refs.bossSpawned = false;
+      refs.feverUntil = 0;
+      refs.invincibleUntil = refs.elapsedMs + 1200;
+      refs.bombWave = null;
+      refs.lastFrameTime = performance.now();
+      setPlayer((prev) => ({
+        ...prev,
+        x: 300,
+        y: 700,
+        health: Math.min(prev.maxHealth, prev.health + 18),
+        weaponLevel: Math.min(MAX_WEAPON_LEVEL, prev.weaponLevel + 1),
+        weaponExp: 0,
+      }));
+      setGameState((prev) => ({
+        ...prev,
+        status: 'PLAYING',
+        stage: STAGES[next],
+        level: next + 1,
+        stageProgress: 100,
+      }));
+    }, 1300);
+    return () => window.clearTimeout(timer);
+  }, [gameState.status, gameState.stage, rush, setPlayer]);
 
   const useBomb = useCallback(() => {
     if (gameState.status !== 'PLAYING' && gameState.status !== 'BOSS_BATTLE') return;
     if (isPausedRef.current) return;
-    if (loadoutRef.current.bombs <= 0) return;
+    if (bossIntro.current > 0 || loadoutRef.current.bombs <= 0) return;
 
     const refs = entitiesRef.current;
     const p = playerRef.current;
@@ -1385,7 +1635,7 @@ export default function App() {
     soundManager.unlock();
     soundManager.playBomb();
     refs.screenShake = 12;
-    refs.invincibleUntil = Math.max(refs.invincibleUntil, now + 1000);
+    refs.invincibleUntil = Math.max(refs.invincibleUntil, now + (difficulty === 'hard' ? 500 : 1000));
     refs.bombWave = { x: p.x, y: p.y, radius: 20, alpha: 1 };
     spawnFloatingText(p.x, p.y - 44, '💣 りんごボム！！', '#fda4af');
 
@@ -1402,7 +1652,7 @@ export default function App() {
     let defeatedBoss = false;
     refs.enemies.forEach(e => {
       if (e.health <= 0) return;
-      const dmg = e.isBoss ? 180 : 999;
+      const dmg = e.isBoss ? bombDamage(e.maxHealth, difficulty) : 999;
       e.health -= dmg;
       e.hitFlash = 1;
       createExplosion(e.x, e.y, e.isBoss ? '#fb7185' : '#fde047', e.isBoss ? 30 : 12);
@@ -1416,27 +1666,20 @@ export default function App() {
       }
     });
 
-    if (defeatedBoss) {
-      soundManager.playBossDefeat();
-      if (gameState.stage === 'URA_FINAL') {
-        setLoadout(DEFAULT_LOADOUT);
-        setGameState(prev => ({ ...prev, status: 'ENDING' }));
-      } else {
-        setGameState(prev => ({ ...prev, status: 'STAGE_CLEAR' }));
-      }
-    }
-  }, [gameState.status, gameState.stage, recordEnemyDefeat]);
+    if (defeatedBoss) finishBoss();
+  }, [gameState.status, difficulty, finishBoss, recordEnemyDefeat]);
 
   const shoot = (isFever = false) => {
     const p = playerRef.current;
     const refs = entitiesRef.current;
     const bullets: Bullet[] = [];
     const playerColors = getDroneColors(upgradesRef.current.selectedDrone);
+    const attackMult = upgradesRef.current.selectedDrone === 'BLAZE' ? 1.2 : 1;
     const rainbowHue = (refs.elapsedMs * 0.45) % 360;
     const feverColor = `hsl(${rainbowHue}, 95%, 62%)`;
     const mainColor = isFever ? feverColor : playerColors.bulletMain;
     const lightColor = isFever ? `hsl(${(rainbowHue + 60) % 360}, 95%, 70%)` : playerColors.bulletLight;
-    const overboostMult = 1 + Math.min(10, p.overboostLevel) * 0.06;
+    const overboostMult = boostPower(p.overboostLevel);
 
     const makeBullet = (
       x: number,
@@ -1455,7 +1698,7 @@ export default function App() {
       height,
       vx,
       vy,
-      damage: damage * overboostMult * (isFever ? 1.15 : 1),
+      damage: damage * attackMult * overboostMult * (isFever ? 1.05 : 1),
       isPlayer: true,
       color,
     });
@@ -1549,14 +1792,20 @@ export default function App() {
     soundManager.playShoot(isFever ? 10 : p.weaponLevel);
   };
 
-  const update = useCallback((rawDelta: number) => {
+  const update = useCallback((delta: number): false | void => {
     if (gameState.status !== 'PLAYING' && gameState.status !== 'BOSS_BATTLE') return;
     if (isPausedRef.current) return;
 
-    const delta = Math.min(Math.max(rawDelta, 0), 50);
     const refs = entitiesRef.current;
-    const p = playerRef.current;
+    let p = playerRef.current;
 
+    // Only the introduction clock advances during the cut-in. Nothing can
+    // hit the player or consume a power-up while the view is obscured.
+    if (bossIntro.current > 0) {
+      bossIntro.current = Math.max(0, bossIntro.current - delta);
+      if (bossIntro.current === 0) setAnnouncingBoss(false);
+      return;
+    }
     refs.elapsedMs += delta;
     const now = refs.elapsedMs;
 
@@ -1599,6 +1848,7 @@ export default function App() {
       const nextY = Math.max(25, Math.min(CANVAS_HEIGHT - 25, p.y + ny));
       
       setPlayer(prev => ({ ...prev, x: nextX, y: nextY }));
+      p = playerRef.current;
     }
 
     // Shooting (fire rate speeds up at Lv.5/7/9 and boosts during Fruit Fever)
@@ -1611,12 +1861,12 @@ export default function App() {
 
     // Spawning
     refs.spawnTimer += delta;
-    const spawnRate = STAGE_SPAWN_RATE[gameState.stage];
+    const spawnRate = STAGE_SPAWN_RATE[gameState.stage] * mode.rate;
     if (refs.spawnTimer > spawnRate && gameState.status === 'PLAYING') {
       spawnEnemy(gameState.stage);
       const appleThreshold = isUraStage(gameState.stage) ? 0.78 : 0.83;
       if (Math.random() > appleThreshold) spawnApple();
-      if (Math.random() > 0.982) spawnPeach();
+      if (refs.stageTimer > 22000 && Math.random() > 0.982) spawnPeach();
       refs.spawnTimer = 0;
     } else if (refs.spawnTimer > (isUraStage(gameState.stage) ? 4800 : 5600) && gameState.status === 'BOSS_BATTLE') {
       // Drop helpful apples periodically during boss battles
@@ -1626,7 +1876,12 @@ export default function App() {
 
     // Stage progress
     if (gameState.status === 'PLAYING') {
+      const before = refs.stageTimer;
       refs.stageTimer += delta;
+      if (before < 11000 && refs.stageTimer >= 11000) spawnPeach();
+      if (gameState.stage === 'SUMMER' && before < 25500 && refs.stageTimer >= 25500) {
+        spawnApple(undefined, undefined, 'TSUGARU');
+      }
       const stageDuration = STAGE_DURATION_MS[gameState.stage];
       const progress = Math.min(100, (refs.stageTimer / stageDuration) * 100);
       if (progress !== gameState.stageProgress) {
@@ -1635,12 +1890,93 @@ export default function App() {
       
       if (progress >= 100 && !refs.bossSpawned) {
         spawnBoss(gameState.stage);
+        return false;
       }
     }
 
+    // Friendly visitors never enter the enemy list or bullet collision loop.
+    const helper = helpers.current;
+    const friend = gameState.status === 'PLAYING' && friendAt(gameState.stage, refs.stageTimer);
+    if (friend && !helper.taken.has(friend.kind) && Math.hypot(friend.x - p.x, friend.y - p.y) < 49) {
+      helper.taken.add(friend.kind);
+      soundManager.playAppleCollect('ORIN');
+      if (friend.kind === 'bee') {
+        setPlayer(prev => ({ ...prev, score: prev.score + 800,
+          scoreBreakdown: { ...prev.scoreBreakdown, bonus: prev.scoreBreakdown.bonus + 800 } }));
+        recordScoreGain(800);
+        spawnFloatingText(p.x, p.y - 60, '花粉ボーナス ＋800', '#ffea68');
+      } else {
+        helper.until = now + 4500;
+        spawnFloatingText(p.x, p.y - 60, 'テントウムシが応援！', '#95ffcd');
+      }
+    }
+    if (gameState.status === 'PLAYING' && now < helper.until && now >= helper.nextHit) {
+      const target = refs.enemies.find(e => !e.isBoss && e.health > 0 && e.y > 0 && e.y < CANVAS_HEIGHT);
+      if (target) {
+        helper.nextHit = now + 1600;
+        target.health = 0;
+        createExplosion(target.x, target.y, '#54ffbb');
+        recordEnemyDefeat(target, now);
+        refs.enemies = refs.enemies.filter(e => e !== target);
+      }
+    }
+    const wind = gust(gameState.stage, now);
     // Update Enemies
     const bossCfg = BOSS_CONFIG[gameState.stage];
-    const isInvincible = now < refs.invincibleUntil || isFever;
+    const protectedNow = () => now < refs.invincibleUntil || isFever;
+    const takeHit = (damage: number, source: 'bullet' | 'boss' | 'lane' = 'bullet') => {
+      if (protectedNow()) return;
+      const shield = loadoutRef.current.shieldCharges;
+      const lost = hitDamage(damage, difficulty, shield > 0, source === 'lane');
+      const left = Math.max(0, shield - 1);
+      if (shield) {
+        loadoutRef.current = { ...loadoutRef.current, shieldCharges: left };
+        setLoadout((prev) => ({ ...prev, shieldCharges: left }));
+        soundManager.playShieldBlock();
+        createExplosion(p.x, p.y, '#38bdf8', 16);
+        spawnFloatingText(p.x, p.y - 34, lost ? '半減！ HP−' + lost : left ? 'バリア残り ' + left : 'バリアで防いだ！', '#7dd3fc');
+      }
+      if (lost) {
+        runStats.current.hits++;
+        refs.bugCombo = 0;
+        refs.comboExpiresAt = 0;
+        refs.damageFlash = 0.38;
+        soundManager.playPlayerHit();
+        createExplosion(p.x, p.y, getDroneColors(upgradesRef.current.selectedDrone).main, 8);
+      }
+      refs.invincibleUntil = now + mode.grace;
+      refs.screenShake = shield ? 4 : 7;
+      setPlayer((prev) => ({
+        ...prev,
+        health: Math.max(0, prev.health - lost),
+        y: source === 'boss' ? Math.min(CANVAS_HEIGHT - 25, prev.y + 70) : prev.y,
+      }));
+    };
+    const attack = special.current;
+    const boss = gameState.status === 'BOSS_BATTLE' ? refs.enemies.find(e => e.isBoss) : undefined;
+    const hard = difficulty === 'hard';
+    if (boss) {
+      const perSecond = boss.maxHealth / mode.pressure;
+      attack.allowance = Math.min(perSecond, attack.allowance + (perSecond * delta) / 1000);
+      if (!attack.zone && now >= attack.next) {
+        attack.zone = prepareHazard(now, p.x, gameState.level, difficulty, attack.round++);
+        const low = boss.health < boss.maxHealth * 0.45;
+        attack.next = now + (hard ? (low ? 3100 : 3600) : (low ? 3800 : 5200) * mode.rate);
+      }
+    } else if ((hard || gameState.stage === 'SUMMER') && gameState.status === 'PLAYING' && now >= attack.next &&
+               refs.stageTimer + 1400 < STAGE_DURATION_MS[gameState.stage]) {
+      attack.zone = prepareHazard(now, p.x, gameState.level, difficulty, attack.round++);
+      attack.next = now + (hard ? FIELD_STRIKE_INTERVAL : 13500);
+    }
+    const zone = attack.zone;
+    if (zone && now >= zone.fireAt && !zone.fired) {
+      zone.fired = true;
+      if (inHazard(zone, p)) takeHit(bossCfg.bulletDamage + (boss ? 4 : 0), 'lane');
+    }
+    if (zone && now >= zone.end) {
+      attack.zone = hard && boss && boss.health <= boss.maxHealth / 2 && zone.axis === 'x'
+        ? crossStrike(now, p.y) : undefined;
+    }
     refs.enemies.forEach(e => {
       if (e.isBoss) {
         // Boss entrance then distinct per-boss movement & attack pattern
@@ -1667,7 +2003,7 @@ export default function App() {
               e.y = 160 - Math.abs(Math.sin(now / 360)) * 42;
             } else if (gameState.stage === 'AUTUMN') {
               e.y = 145 + Math.sin(now / 480) * 26;
-            } else if (gameState.stage === 'FINAL') {
+            } else if (gameState.stage === 'FINAL' || gameState.stage === 'KING') {
               e.y = 145 + Math.sin(now / 700) * 12;
             } else if (gameState.stage === 'URA_SUMMER') {
               // Desert Scorpion: quick low scuttle bounce
@@ -1682,12 +2018,12 @@ export default function App() {
           }
 
           // Boss signature attacks (distinct personality per boss across all 8 stages)
-          if (now - e.lastShotTime > bossCfg.shootInterval) {
+          if (now - e.lastShotTime > shotInterval(bossCfg.shootInterval, difficulty, e.health / e.maxHealth)) {
             const shotIndex = e.shotCount ?? 0;
             const aimAngle = Math.atan2(p.y - e.y, p.x - e.x);
 
             if (gameState.stage === 'SPRING') {
-              // Queen Bee: 3-way aimed golden stingers
+              // Aphid queen: three aimed drops of honeydew
               [-0.28, 0, 0.28].forEach(offset => {
                 const a = aimAngle + offset;
                 refs.bullets.push({
@@ -1701,11 +2037,11 @@ export default function App() {
                   damage: bossCfg.bulletDamage,
                   isPlayer: false,
                   color: '#facc15',
-                  shape: 'STINGER',
+                  shape: 'SEED',
                 });
               });
             } else if (gameState.stage === 'SUMMER') {
-              // Giant Locust: 4 gravity-arcing green seed lobs
+              // Longhorn beetle: 4 gravity-arcing green seed lobs
               [-3.2, -1.1, 1.1, 3.2].forEach(vx => {
                 refs.bullets.push({
                   id: Math.random().toString(36).substr(2, 9),
@@ -1759,10 +2095,10 @@ export default function App() {
                   });
                 });
               }
-            } else if (gameState.stage === 'FINAL') {
-              // Pest King: alternates 6-star rotating plasma ring and 4-bolt aimed cyan volley
+            } else if (gameState.stage === 'FINAL' || gameState.stage === 'KING') {
+              const winter = gameState.stage === 'FINAL';
               if (shotIndex % 2 === 0) {
-                const count = 6;
+                const count = winter ? 6 : 8;
                 const spinOffset = shotIndex * 0.45;
                 for (let i = 0; i < count; i++) {
                   const a = (i / count) * Math.PI * 2 + spinOffset;
@@ -1776,8 +2112,8 @@ export default function App() {
                     vy: Math.sin(a) * 5.2,
                     damage: bossCfg.bulletDamage,
                     isPlayer: false,
-                    color: '#f87171',
-                    shape: 'STAR',
+                    color: winter ? '#7deaff' : '#f87171',
+                    shape: winter ? 'FROST' : 'STAR',
                   });
                 }
               } else {
@@ -1794,7 +2130,7 @@ export default function App() {
                     damage: bossCfg.bulletDamage,
                     isPlayer: false,
                     color: '#38bdf8',
-                    shape: 'STAR',
+                    shape: winter ? 'FROST' : 'STAR',
                   });
                 });
               }
@@ -1975,18 +2311,18 @@ export default function App() {
           }
         }
       } else {
-        if (e.type === 'SPIDER') {
+        if (e.type === 'MITE') {
           e.y += e.vy;
           const baseX = e.spawnX ?? e.x;
           e.x = Math.max(35, Math.min(CANVAS_WIDTH - 35, baseX + Math.sin(now * 0.0045 + (e.phase ?? 0)) * 70));
-        } else if (e.type === 'BAT') {
+        } else if (e.type === 'MOTH') {
           e.x += e.vx;
           e.y += e.vy;
           if (e.x < 25 || e.x > CANVAS_WIDTH - 25) e.vx *= -1;
         } else {
           e.x += e.vx;
           e.y += e.vy;
-          if ((e.type === 'STINKBUG' || e.type === 'SCORPION') && (e.x < 25 || e.x > CANVAS_WIDTH - 25)) {
+          if ((e.type === 'STINKBUG' || e.type === 'SNOWBALL' || e.type === 'SCORPION') && (e.x < 25 || e.x > CANVAS_WIDTH - 25)) {
             e.vx *= -1;
           }
         }
@@ -1994,7 +2330,7 @@ export default function App() {
 
       const stageIdx = STAGES.indexOf(gameState.stage);
       const stinkbugInterval = Math.max(820, 1400 - stageIdx * 115);
-      if (e.type === 'STINKBUG' && now - e.lastShotTime > stinkbugInterval) {
+      if ((e.type === 'STINKBUG' || e.type === 'SNOWBALL') && now - e.lastShotTime > stinkbugInterval) {
         refs.bullets.push({
           id: Math.random().toString(36).substr(2, 9),
           x: e.x,
@@ -2005,10 +2341,10 @@ export default function App() {
           vy: 7.0,
           damage: 15,
           isPlayer: false,
-          color: '#fbbf24',
+          color: e.type === 'SNOWBALL' ? '#a0ecff' : '#fbbf24',
         });
         e.lastShotTime = now;
-      } else if (e.type === 'SPIDER' && now - e.lastShotTime > 2000) {
+      } else if (e.type === 'MITE' && now - e.lastShotTime > 2000) {
         const aim = Math.atan2(p.y - e.y, p.x - e.x);
         refs.bullets.push({
           id: Math.random().toString(36).substr(2, 9),
@@ -2050,47 +2386,16 @@ export default function App() {
 
       // Collision with player (respects Fever, invincibility frames, and Barrier Shield)
       const dist = Math.sqrt((e.x - p.x) ** 2 + (e.y - p.y) ** 2);
-      if (!isInvincible && dist < (e.width + p.width) / 2) {
-        if (!e.isBoss) {
-          e.health = 0;
-        }
-        if (loadoutRef.current.shieldCharges > 0) {
-          const nextShield = loadoutRef.current.shieldCharges - 1;
-          loadoutRef.current = { ...loadoutRef.current, shieldCharges: nextShield };
-          setLoadout(prev => ({ ...prev, shieldCharges: Math.max(0, prev.shieldCharges - 1) }));
-          if (e.isBoss) {
-            setPlayer(prev => ({ ...prev, y: Math.min(CANVAS_HEIGHT - 25, prev.y + 70) }));
-          }
-          refs.invincibleUntil = now + 850;
-          refs.screenShake = 5;
-          createExplosion(p.x, p.y, '#38bdf8', 18);
-          soundManager.playShieldBlock();
-          spawnFloatingText(
-            p.x,
-            p.y - 34,
-            nextShield > 0 ? `🛡️ バリア残り ${nextShield}` : '🛡️ バリアで防いだ！',
-            '#7dd3fc'
-          );
-        } else {
-          const collisionDmg = STAGE_COLLISION_DAMAGE[gameState.stage];
-          refs.bugCombo = 0;
-          refs.comboExpiresAt = 0;
-          setPlayer(prev => ({
-            ...prev,
-            health: Math.max(0, prev.health - collisionDmg),
-            y: e.isBoss ? Math.min(CANVAS_HEIGHT - 25, prev.y + 70) : prev.y,
-          }));
-          refs.invincibleUntil = now + 650;
-          refs.screenShake = 8;
-          refs.damageFlash = 0.42;
-          createExplosion(e.isBoss ? p.x : e.x, e.isBoss ? p.y : e.y, '#ef4444');
-          soundManager.playPlayerHit();
-        }
+      if (!protectedNow() && dist < (e.width+p.width)/2) {
+        if(!e.isBoss)e.health=0;
+        takeHit(STAGE_COLLISION_DAMAGE[gameState.stage], e.isBoss ? 'boss' : 'bullet');
       }
     });
 
     // Update Bullets
+    let bossDefeated = false;
     refs.bullets.forEach(b => {
+      if (bossDefeated) return;
       if (b.ay) b.vy += b.ay;
       b.x += b.vx;
       b.y += b.vy;
@@ -2101,7 +2406,13 @@ export default function App() {
           if (bulletConsumed || e.health <= 0) return;
           const dist = Math.sqrt((b.x - e.x) ** 2 + (b.y - e.y) ** 2);
           if (dist < (b.width + e.width) / 2) {
-            e.health = Math.max(0, e.health - b.damage);
+            let damage = b.damage;
+            if (e.isBoss) {
+              const hit = bossHit(damage, special.current.allowance);
+              special.current.allowance = hit.remaining;
+              damage = hit.damage;
+            }
+            e.health = Math.max(0, e.health - damage);
             e.hitFlash = 1;
             bulletConsumed = true;
             b.y = -999; // Remove bullet cleanly
@@ -2113,13 +2424,7 @@ export default function App() {
               recordEnemyDefeat(e, now);
               
               if (e.isBoss) {
-                soundManager.playBossDefeat();
-                if (gameState.stage === 'URA_FINAL') {
-                  setLoadout(DEFAULT_LOADOUT);
-                  setGameState(prev => ({ ...prev, status: 'ENDING' }));
-                } else {
-                  setGameState(prev => ({ ...prev, status: 'STAGE_CLEAR' }));
-                }
+                bossDefeated = true;
               } else {
                 soundManager.playEnemyDefeat();
               }
@@ -2137,40 +2442,19 @@ export default function App() {
         const dist = Math.sqrt((b.x - p.x) ** 2 + (b.y - p.y) ** 2);
         if (dist < (b.width + p.width) / 2) {
           b.y = CANVAS_HEIGHT + 100; // Remove bullet
-          if (!isInvincible) {
-            if (loadoutRef.current.shieldCharges > 0) {
-              const nextShield = loadoutRef.current.shieldCharges - 1;
-              loadoutRef.current = { ...loadoutRef.current, shieldCharges: nextShield };
-              setLoadout(prev => ({ ...prev, shieldCharges: Math.max(0, prev.shieldCharges - 1) }));
-              refs.invincibleUntil = now + 750;
-              refs.screenShake = 4;
-              createExplosion(p.x, p.y, '#38bdf8', 16);
-              soundManager.playShieldBlock();
-              spawnFloatingText(
-                p.x,
-                p.y - 34,
-                nextShield > 0 ? `🛡️ バリア残り ${nextShield}` : '🛡️ バリアで防いだ！',
-                '#7dd3fc'
-              );
-            } else {
-              refs.bugCombo = 0;
-              refs.comboExpiresAt = 0;
-              setPlayer(prev => ({ ...prev, health: Math.max(0, prev.health - b.damage) }));
-              refs.invincibleUntil = now + 550;
-              refs.screenShake = 7;
-              refs.damageFlash = 0.36;
-              createExplosion(p.x, p.y, getDroneColors(upgradesRef.current.selectedDrone).main, 5);
-              soundManager.playPlayerHit();
-            }
-          }
+          takeHit(b.damage);
         }
       }
     });
 
+    if (bossDefeated) {
+      finishBoss();
+      return false;
+    }
+
     // Update Apples (with Fruit Magnet pull + persistent Fruit Bank + Fruit Fever charging)
-    const magnetActive =
-      loadoutRef.current.hasMagnet || upgradesRef.current.selectedDrone === 'MAGNET';
-    const fruitScoreMult = upgradesRef.current.selectedDrone === 'MAGNET' ? 1.2 : 1;
+    const pullRadius = magnetRange(loadoutRef.current.hasMagnet, upgradesRef.current.selectedDrone, difficulty);
+    const fruitScoreMult = pickupScoreMultiplier(upgradesRef.current.selectedDrone);
 
     const recordFruitPickup = () => {
       earnFruit(1);
@@ -2180,10 +2464,11 @@ export default function App() {
           refs.feverCharge = 0;
           refs.feverUntil = now + FEVER_DURATION_MS;
           feverActiveRef.current = true;
+          record('fever');
           setFeverActive(true);
           soundManager.playFeverStart();
           createExplosion(p.x, p.y, '#fde047', 26);
-          spawnFloatingText(p.x, Math.max(64, p.y - 44), '🌈 フルーツフィーバー！！', '#fde047');
+          spawnFloatingText(p.x, Math.max(64, p.y - 44), '🌈 農園フィーバー！！', '#fde047');
         } else {
           const remaining = FEVER_TARGET - refs.feverCharge;
           if (remaining <= 3) {
@@ -2199,24 +2484,51 @@ export default function App() {
     };
 
     refs.apples.forEach(a => {
-      a.y += 3;
-      if (magnetActive) {
-        const mdx = p.x - a.x;
-        const mdy = p.y - a.y;
-        const mDist = Math.sqrt(mdx * mdx + mdy * mdy);
-        if (mDist < 190 && mDist > 1) {
-          a.x += (mdx / mDist) * 5.8;
-          a.y += (mdy / mDist) * 5.8;
-        }
-      }
+      if (wind && a.type !== 'PEACH') a.x = Math.max(96, Math.min(CANVAS_WIDTH - 20, a.x + wind));
+      moveFruit(a, p, pullRadius);
       const dist = Math.sqrt((a.x - p.x) ** 2 + (a.y - p.y) ** 2);
       if (dist < (a.width + p.width) / 2) {
         let explosionColor = '#ef4444';
+        record('fruit');
+        dailyTick('fruit');
+        if (a.type === 'ORIN') dailyTick('orin');
+        if (a.type === 'GOLD') {
+          const pts = Math.round(GOLD_POINTS * fruitScoreMult);
+          recordFruitPickup();
+          earnFruit(4);
+          const extra = upgradesRef.current.selectedDrone === 'BLOOM' ? 4 : 0;
+          setPlayer((prev) => ({
+            ...prev,
+            health: Math.min(prev.maxHealth, prev.health + extra),
+            score: prev.score + pts,
+            harvestCount: prev.harvestCount + 1,
+            scoreBreakdown: { ...prev.scoreBreakdown, fruits: prev.scoreBreakdown.fruits + pts },
+          }));
+          recordScoreGain(pts);
+          soundManager.playShopBuy();
+          createExplosion(a.x, a.y, '#fde047', 24);
+          spawnFloatingText(
+            Math.max(145, Math.min(455, p.x)),
+            Math.max(45, p.y - 80),
+            a.item ? '農園コイン ＋5！' : '黄金のりんご！ コイン＋5',
+            '#ffee54',
+          );
+          a.y = CANVAS_HEIGHT + 100;
+          return;
+        }
+        if (a.type === 'PEACH') record('peach');
+        else {
+          if (!a.item) collect(a.type);
+          spawnFloatingText(Math.min(505, Math.max(95, a.x)), Math.max(32, a.y - (a.type === 'ORIN' ? 82 : 42)), a.item ? names[a.item] : apples[a.type].name, '#fff7bb');
+        }
         recordFruitPickup();
+        if (upgradesRef.current.selectedDrone === 'BLOOM') {
+          setPlayer(prev => ({...prev, health: Math.min(prev.maxHealth, prev.health + 4)}));
+        }
         
-        if (a.type === 'FUJI') {
-          // Red: Health
-          const pts = Math.round(500 * fruitScoreMult);
+        if (a.type !== 'PEACH' && a.type !== 'ORIN') {
+          const variety = apples[a.type];
+          const pts = Math.round(variety.points * fruitScoreMult);
           setPlayer(prev => ({ 
             ...prev, 
             score: prev.score + pts, 
@@ -2225,10 +2537,10 @@ export default function App() {
               fruits: prev.scoreBreakdown.fruits + pts,
             },
             harvestCount: prev.harvestCount + 1,
-            health: Math.min(prev.maxHealth, prev.health + 16)
+            health: Math.min(prev.maxHealth, prev.health + recovery(variety.hp, difficulty))
           }));
           recordScoreGain(pts);
-          explosionColor = '#ef4444';
+          explosionColor = variety.skin;
         } else if (a.type === 'ORIN') {
           // Green: Gradual weapon XP & level-up, then Overboost (MAX+1, MAX+2...) after Lv.MAX!
           const curLevel = playerRef.current.weaponLevel;
@@ -2255,19 +2567,12 @@ export default function App() {
             nextExp = 0;
             didOverboost = true;
             overboostBonusScore = 2000;
-            overboostHpHeal = 10;
+            overboostHpHeal = 4;
             earnFruit(2);
           }
 
           const fruitPts = Math.round((isAtMax ? 1000 : didLevelUp ? 800 : 500) * fruitScoreMult);
           const totalGain = fruitPts + overboostBonusScore;
-          playerRef.current = {
-            ...playerRef.current,
-            weaponLevel: nextLevel,
-            weaponExp: nextExp,
-            overboostLevel: nextOverboost,
-          };
-
           setPlayer(prev => ({
             ...prev,
             score: prev.score + totalGain,
@@ -2277,7 +2582,7 @@ export default function App() {
               bonus: prev.scoreBreakdown.bonus + overboostBonusScore,
             },
             harvestCount: prev.harvestCount + 1,
-            health: Math.min(prev.maxHealth, prev.health + overboostHpHeal),
+            health: Math.min(prev.maxHealth, prev.health + recovery(overboostHpHeal, difficulty)),
             weaponLevel: nextLevel,
             weaponExp: nextExp,
             overboostLevel: nextOverboost,
@@ -2291,7 +2596,7 @@ export default function App() {
             spawnFloatingText(
               Math.max(150, Math.min(CANVAS_WIDTH - 150, p.x)),
               Math.max(66, p.y - 38),
-              `🌟 オーバーブースト MAX+${nextOverboost}！（🍎+2）`,
+              `🌟 オーバーブースト MAX+${nextOverboost}！（コイン+2）`,
               '#fef08a'
             );
           } else if (didLevelUp) {
@@ -2329,11 +2634,11 @@ export default function App() {
           }));
           recordScoreGain(pts);
           explosionColor = '#fb7185'; // Pinkish
-          spawnFloatingText(p.x, p.y - 30, 'スピードアップ！', '#fda4af');
+          spawnFloatingText(Math.max(p.x, 155), p.y - 30, (a.item ? names[a.item] : '桃') + ' 速さUP！', '#fda4af');
         }
 
-        a.y = CANVAS_HEIGHT + 100; // Remove apple
         createExplosion(a.x, a.y, explosionColor, 15);
+        a.y = CANVAS_HEIGHT + 100; // Remove apple
         soundManager.playAppleCollect(a.type);
       }
     });
@@ -2366,22 +2671,33 @@ export default function App() {
     refs.particles = refs.particles.filter(part => part.life > 0);
     refs.floatingTexts = refs.floatingTexts.filter(ft => ft.life > 0);
 
-    if (p.health <= 0) {
+    if (playerRef.current.health <= 0) {
       const diedOnBoss = gameState.status === 'BOSS_BATTLE';
       if (gameState.continuesLeft <= 0) {
         loadoutRef.current = DEFAULT_LOADOUT;
         setLoadout(DEFAULT_LOADOUT);
       }
       setGameState(prev => ({ ...prev, status: 'GAMEOVER', reviveToBoss: diedOnBoss }));
+      return false;
     }
-  }, [gameState.status, gameState.stage, gameState.level, gameState.continuesLeft, earnFruit, recordEnemyDefeat, recordScoreGain]);
+  }, [gameState.status, gameState.stage, gameState.level, gameState.continuesLeft, earnFruit, recordEnemyDefeat, recordScoreGain, record, collect, finishBoss, dailyTick, mode, difficulty]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (farmOpen) {
+        if (e.defaultPrevented || e.isComposing) return;
+        if (e.key === 'Escape') setFarmOpen(false);
+        return;
+      }
+      if(menu){
+        if(e.key==='Escape')setMenu(false);
+        return;
+      }
+      if (gameState.status === 'QUIZ' || (gameState.status === 'STAGE_INTRO' && showTouchGuide)) return;
       if (showGuide) {
         if (e.key === 'Escape') {
           e.preventDefault();
-          setShowGuide(false);
+          setShowGuide(null);
         }
         return;
       }
@@ -2410,7 +2726,8 @@ export default function App() {
         return;
       }
       entitiesRef.current.keys.add(e.key);
-      if (gameState.status === 'STAGE_INTRO' && !showShop && (e.key === 'Enter' || e.key === ' ')) {
+      if (gameState.status === 'STAGE_INTRO' && !showShop && !(e.target instanceof HTMLButtonElement) &&
+          (e.key === 'Enter' || e.key === ' ')) {
         e.preventDefault();
         beginStagePlay();
       }
@@ -2423,59 +2740,18 @@ export default function App() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [gameState.status, showShop, showGuide, beginStagePlay, togglePause, useBomb]);
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (isPausedRef.current) return;
-    soundManager.unlock();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const touch = e.touches[0];
-    const scaleX = CANVAS_WIDTH / rect.width;
-    const scaleY = CANVAS_HEIGHT / rect.height;
-    entitiesRef.current.lastTouchPos = {
-      x: (touch.clientX - rect.left) * scaleX,
-      y: (touch.clientY - rect.top) * scaleY
-    };
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (isPausedRef.current) return;
-    const canvas = canvasRef.current;
-    if (!canvas || !entitiesRef.current.lastTouchPos) return;
-    const rect = canvas.getBoundingClientRect();
-    const touch = e.touches[0];
-    const scaleX = CANVAS_WIDTH / rect.width;
-    const scaleY = CANVAS_HEIGHT / rect.height;
-    
-    const currentX = (touch.clientX - rect.left) * scaleX;
-    const currentY = (touch.clientY - rect.top) * scaleY;
-    
-    const dx = currentX - entitiesRef.current.lastTouchPos.x;
-    const dy = currentY - entitiesRef.current.lastTouchPos.y;
-    
-    setPlayer(prev => ({
-      ...prev,
-      x: Math.max(25, Math.min(CANVAS_WIDTH - 25, prev.x + dx)),
-      y: Math.max(25, Math.min(CANVAS_HEIGHT - 25, prev.y + dy))
-    }));
-    
-    entitiesRef.current.lastTouchPos = { x: currentX, y: currentY };
-  };
-
-  const handleTouchEnd = () => {
-    entitiesRef.current.lastTouchPos = null;
-  };
+  }, [gameState.status, farmOpen, menu, showShop, showGuide, showTouchGuide, beginStagePlay, togglePause, useBomb]);
 
   useEffect(() => {
     let animationFrameId: number;
     
+    const advance = createFlightClock();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const loop = (time: number) => {
       const delta = time - entitiesRef.current.lastFrameTime;
       entitiesRef.current.lastFrameTime = time;
       
-      update(delta);
+      if (!document.hidden && !isPausedRef.current) advance(delta, update);
       draw();
       
       animationFrameId = requestAnimationFrame(loop);
@@ -2498,138 +2774,15 @@ export default function App() {
         ctx.translate(sx, sy);
       }
 
-      // Background - Clean, Lively Seasonal Orchard (bright natural tones so emojis pop cheerfully)
-      let grassLight = '#1d7a40'; // Spring (Lively Deep Green)
-      let grassBase = '#166534';
-      let riverColor = '#38bdf8';
-      let riverDeep = '#0284c7';
-      let bankColor = '#14532d';
-      let waveColor = '#e0f2fe';
+      drawOrchard(ctx, gameState.stage, refs.bgOffset, now);
 
-      if (gameState.stage === 'SUMMER') {
-        grassLight = '#166534'; // Summer (Lush Emerald)
-        grassBase = '#14532d';
-        riverColor = '#0ea5e9';
-        riverDeep = '#0369a1';
-        bankColor = '#0f3d21';
-        waveColor = '#bae6fd';
-      } else if (gameState.stage === 'AUTUMN') {
-        grassLight = '#92400e'; // Autumn (Warm Harvest Amber)
-        grassBase = '#78350f';
-        riverColor = '#0ea5e9';
-        riverDeep = '#0369a1';
-        bankColor = '#451a03';
-        waveColor = '#bae6fd';
-      } else if (gameState.stage === 'FINAL') {
-        grassLight = '#1e293b'; // Winter Storm (Stormy Night Slate)
-        grassBase = '#0f172a';
-        riverColor = '#334155';
-        riverDeep = '#1e293b';
-        bankColor = '#1e293b';
-        waveColor = '#64748b';
-      } else if (gameState.stage === 'URA_SPRING') {
-        grassLight = '#115e59'; // Ura Spring (Twilight Firefly Forest)
-        grassBase = '#134e4a';
-        riverColor = '#38bdf8';
-        riverDeep = '#0369a1';
-        bankColor = '#0f3f3c';
-        waveColor = '#ccfbf1';
-      } else if (gameState.stage === 'URA_SUMMER') {
-        grassLight = '#9a3412'; // Ura Summer (Sunset Desert Dunes)
-        grassBase = '#7c2d12';
-        riverColor = '#06b6d4';
-        riverDeep = '#0e7490';
-        bankColor = '#6c2710';
-        waveColor = '#cffafe';
-      } else if (gameState.stage === 'URA_AUTUMN') {
-        grassLight = '#581c87'; // Ura Autumn (Magic Moonlit Orchard)
-        grassBase = '#3b0764';
-        riverColor = '#6366f1';
-        riverDeep = '#3730a3';
-        bankColor = '#2e1065';
-        waveColor = '#e0e7ff';
-      } else if (gameState.stage === 'URA_FINAL') {
-        grassLight = '#450a0a'; // Ura Final (Dragon Castle Crimson Night)
-        grassBase = '#1c0912';
-        riverColor = '#9a3412';
-        riverDeep = '#4c0519';
-        bankColor = '#3b0712';
-        waveColor = '#fed7aa';
+
+      if (gameState.status === 'PLAYING' || gameState.status === 'BOSS_BATTLE') {
+        const radius = magnetRange(loadoutRef.current.hasMagnet, upgradesRef.current.selectedDrone, difficulty);
+        if (radius) drawMagnet(ctx, p, radius, now, reducedMotion.matches);
       }
-
-      // Clean bright sunlit orchard gradient (no dark vignette)
-      const grassGrad = ctx.createLinearGradient(80, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-      grassGrad.addColorStop(0, grassLight);
-      grassGrad.addColorStop(1, grassBase);
-      ctx.fillStyle = grassGrad;
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-      // Gentle warm sunshine highlight over the field
-      const lightGlow = ctx.createRadialGradient(
-        CANVAS_WIDTH * 0.55,
-        CANVAS_HEIGHT * 0.25,
-        20,
-        CANVAS_WIDTH * 0.55,
-        CANVAS_HEIGHT * 0.25,
-        380
-      );
-      lightGlow.addColorStop(0, 'rgba(255, 255, 224, 0.12)');
-      lightGlow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = lightGlow;
-      ctx.fillRect(80, 0, CANVAS_WIDTH - 80, CANVAS_HEIGHT);
-
-      // River (Scrolling with depth gradient & clean shoreline)
-      const riverWidth = 80;
-      const offset = refs.bgOffset % 40;
-      const riverGrad = ctx.createLinearGradient(0, 0, riverWidth, 0);
-      riverGrad.addColorStop(0, riverDeep);
-      riverGrad.addColorStop(0.55, riverColor);
-      riverGrad.addColorStop(1, riverDeep);
-      ctx.fillStyle = riverGrad;
-      ctx.fillRect(0, 0, riverWidth, CANVAS_HEIGHT);
-
-      // Soft scrolling river shimmer highlights
-      ctx.strokeStyle = waveColor;
-      ctx.globalAlpha = 0.7;
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      for (let y = -40; y < CANVAS_HEIGHT + 40; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(14, y + offset);
-        ctx.bezierCurveTo(28, y + offset + 10, 50, y + offset - 10, 64, y + offset);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 0.3;
-      ctx.lineWidth = 2;
-      for (let y = -20; y < CANVAS_HEIGHT + 40; y += 40) {
-        ctx.beginPath();
-        ctx.moveTo(22, y + offset + 18);
-        ctx.bezierCurveTo(36, y + offset + 24, 48, y + offset + 12, 58, y + offset + 18);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-
-      // Clean river bank shoreline bevel
-      ctx.fillStyle = bankColor;
-      ctx.fillRect(riverWidth - 3, 0, 6, CANVAS_HEIGHT);
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
-      ctx.fillRect(riverWidth - 4, 0, 2, CANVAS_HEIGHT);
-
-      // Grid effect (Very Subtle)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-      ctx.lineWidth = 1;
-      for (let i = 80; i < CANVAS_WIDTH; i += 40) {
-        ctx.beginPath();
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i, CANVAS_HEIGHT);
-        ctx.stroke();
-      }
-      for (let i = 0; i < CANVAS_HEIGHT; i += 40) {
-        ctx.beginPath();
-        ctx.moveTo(80, i);
-        ctx.lineTo(CANVAS_WIDTH, i);
-        ctx.stroke();
-      }
+      if (special.current.zone) drawHazard(ctx, special.current.zone, now);
+      drawWeather(ctx, gameState.stage, now, special.current.zone);
 
       // Draw Particles
       refs.particles.forEach(part => {
@@ -2644,22 +2797,11 @@ export default function App() {
 
       // Draw Apples & River Peach (explicit opaque fillStyle so emojis render 100% vibrant!)
       refs.apples.forEach(a => {
-        const bob = Math.sin(now * 0.008 + a.x) * 2.5;
+        const bob = Math.sin(now * 0.008 + (a.type === 'PEACH' ? 0 : a.x)) * 2.5;
         ctx.save();
         
-        let emoji = '🍎';
-        let glowColor = '#fb7185';
-        let haloColor = 'rgba(255, 241, 242, 0.28)';
-        
-        if (a.type === 'ORIN') {
-          emoji = '🍏';
-          glowColor = '#a3e635';
-          haloColor = 'rgba(236, 252, 203, 0.3)';
-        } else if (a.type === 'PEACH') {
-          emoji = '🍑';
-          glowColor = '#fda4af';
-          haloColor = 'rgba(255, 228, 230, 0.32)';
-        }
+        const glowColor = a.item ? '#fffbd4' : a.type === 'PEACH' ? '#fda4af' : a.type==='GOLD'?'#ffd800':apples[a.type].skin;
+        const haloColor = 'rgba(255,255,240,0.28)';
 
         if (a.type === 'PEACH') {
           // Cheerful river water ripple ring around floating peach
@@ -2693,14 +2835,17 @@ export default function App() {
         ctx.shadowBlur = 12;
         ctx.shadowColor = glowColor;
         
-        if (a.type === 'PEACH') {
+        if (a.item) {
+          drawItem(ctx, a.item, a.x, fruitY);
+        } else if (a.type === 'PEACH') {
           ctx.save();
           ctx.translate(a.x, fruitY);
           ctx.rotate(Math.PI);
-          ctx.fillText(emoji, 0, 0);
+          ctx.fillText('🍑', 0, 0);
           ctx.restore();
         } else {
-          ctx.fillText(emoji, a.x, fruitY);
+          const sprite = a.type==='GOLD'?goldenApple:appleSprite(a.type);
+          if (sprite.naturalWidth) ctx.drawImage(sprite, a.x - 20, fruitY - 20, 40, 40);
         }
 
         // Tiny playful sparkle dot beside the fruit
@@ -2714,9 +2859,16 @@ export default function App() {
         ctx.restore();
       });
 
+      if (gameState.status === 'PLAYING') {
+        const friend = friendAt(gameState.stage, refs.stageTimer);
+        if (friend && !helpers.current.taken.has(friend.kind)) drawFriend(ctx, friend);
+        if (now < helpers.current.until) drawItem(ctx, 'ladybug', p.x + (p.x > 520 ? -44 : 44), p.y - 23, 35);
+      }
+
       // Draw Enemies (explicit opaque fillStyle so every bug & boss renders 100% crisp and bright!)
       const drawBossCfg = BOSS_CONFIG[gameState.stage];
       refs.enemies.forEach(e => {
+        if (e.isBoss && bossIntro.current > 0) return;
         // Grounded drop shadow
         ctx.save();
         ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
@@ -2735,7 +2887,7 @@ export default function App() {
 
         // Boss pre-shot telegraph glow in each boss's signature color
         if (e.isBoss && e.vy === 0) {
-          const timeUntilShot = drawBossCfg.shootInterval - (now - e.lastShotTime);
+          const timeUntilShot = shotInterval(drawBossCfg.shootInterval, difficulty, e.health / e.maxHealth) - (now - e.lastShotTime);
           if (timeUntilShot > 0 && timeUntilShot < 420) {
             const pulse = 1 - timeUntilShot / 420;
             ctx.save();
@@ -2763,39 +2915,25 @@ export default function App() {
         ctx.save();
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#ffffff';
-        ctx.font = e.isBoss ? '80px serif' : '32px serif';
+        ctx.font = '32px serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         
-        let emoji = '🐛';
-        if (e.type === 'STINKBUG') emoji = '🐞';
-        if (e.type === 'BIRD') emoji = '🐦';
-        if (e.type === 'MOLD') emoji = '🦠';
-        if (e.type === 'SPIDER') emoji = '🕷️';
-        if (e.type === 'BAT') emoji = '🦇';
-        if (e.type === 'SCORPION') emoji = '🦂';
         if (e.type === 'BOSS') {
-          if (gameState.stage === 'SPRING') emoji = '🐝'; // Queen Bee
-          if (gameState.stage === 'SUMMER') emoji = '🦗'; // Giant Locust
-          if (gameState.stage === 'AUTUMN') {
-            emoji = '🐦‍⬛'; // Giant Crow
-            ctx.shadowBlur = 12;
-            ctx.shadowColor = 'rgba(233, 213, 255, 0.75)';
-          }
-          if (gameState.stage === 'FINAL') emoji = '👾'; // Pest King
-          if (gameState.stage === 'URA_SPRING') emoji = '🦋'; // Phantom Butterfly
-          if (gameState.stage === 'URA_SUMMER') emoji = '🦂'; // Giant Desert Scorpion
-          if (gameState.stage === 'URA_AUTUMN') emoji = '🦉'; // Magic Giant Owl
-          if (gameState.stage === 'URA_FINAL') emoji = '🐉'; // Dragon Overlord
+          drawBoss(ctx, gameState.stage, e.x, e.y, 120);
+        } else {
+          const img = pests[e.type];
+          if (img.naturalWidth) ctx.drawImage(img, e.x-21, e.y-21, 42, 42);
         }
-        ctx.fillText(emoji, e.x, e.y);
         ctx.restore();
         
         // Health bar (and boss name) for tough enemies (mold/scorpion) or boss
         if (e.type === 'MOLD' || e.type === 'SCORPION' || e.isBoss) {
           const barWidth = e.isBoss ? 156 : 42;
           const barHeight = e.isBoss ? 10 : 6;
-          const barY = e.isBoss ? -62 : -25;
+          // Leave room for wings, crowns and the scorpion's tail.
+          const bossBarY = -76;
+          const barY = e.isBoss ? bossBarY : -25;
           const drawBarY = e.isBoss ? Math.max(28, e.y + barY) : e.y + barY;
           if (e.isBoss) {
             ctx.save();
@@ -2853,8 +2991,28 @@ export default function App() {
           ctx.roundRect(b.x - coreW / 2, b.y - coreH / 2, coreW, coreH, coreW / 2);
           ctx.fill();
           ctx.restore();
+        } else if (b.shape === 'FROST') {
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.rotate(now / 460);
+          ctx.lineCap = 'round';
+          for (const [color, width] of [['#065687', 7], ['#bdf6ff', 4]] as const) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+              ctx.rotate(Math.PI / 3);
+              ctx.moveTo(0, 0);
+              ctx.lineTo(0, 9);
+              ctx.moveTo(-3, 7);
+              ctx.lineTo(0, 4);
+              ctx.lineTo(3, 7);
+            }
+            ctx.stroke();
+          }
+          ctx.restore();
         } else if (b.shape === 'STINGER') {
-          // Queen Bee: golden pointed stinger
+          // Scorpion stinger
           ctx.save();
           ctx.translate(b.x, b.y);
           ctx.rotate(Math.atan2(b.vy, b.vx));
@@ -2869,7 +3027,7 @@ export default function App() {
           ctx.fill();
           ctx.restore();
         } else if (b.shape === 'SEED') {
-          // Giant Locust: plump glowing lime seed
+          // Honeydew drops and seeds share a rounded silhouette.
           ctx.save();
           ctx.translate(b.x, b.y);
           ctx.rotate(Math.atan2(b.vy, b.vx));
@@ -2878,7 +3036,7 @@ export default function App() {
           ctx.beginPath();
           ctx.ellipse(0, 0, 9, 6, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#ecfccb';
+          ctx.fillStyle = '#ffffdc';
           ctx.beginPath();
           ctx.arc(2, -1, 2.5, 0, Math.PI * 2);
           ctx.fill();
@@ -2997,21 +3155,6 @@ export default function App() {
         const feverRemaining = refs.feverUntil - now;
         const isFeverNow = feverRemaining > 0;
         const blinkHide = !isFeverNow && invincRemaining > 0 && Math.floor(now / 80) % 2 === 0;
-        const hasMagnetDraw = curLoadout.hasMagnet || curDrone === 'MAGNET';
-
-        // Soft pulsing Fruit Magnet field ring
-        if (hasMagnetDraw) {
-          const magPulse = (now * 0.04) % 34;
-          ctx.save();
-          ctx.strokeStyle = `rgba(163, 230, 53, ${Math.max(0, 0.35 - magPulse / 100)})`;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 6]);
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 44 + magPulse, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
-
         // Ground shadow beneath the hovering drone
         ctx.save();
         ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
@@ -3147,229 +3290,7 @@ export default function App() {
           ctx.fillRect(-3, -24, 6, 9);
         }
 
-        // Rotor positions (customized per drone silhouette)
-        const rotorPositions: [number, number][] =
-          curDrone === 'SPEEDSTER'
-            ? [[-24, -14], [24, -14], [-22, 18], [22, 18]]
-            : curDrone === 'MAGNET'
-            ? [[-26, -18], [26, -18], [-24, 18], [24, 18]]
-            : [[-25, -20], [25, -20], [-25, 20], [25, 20]];
-
-        // Structural arms connecting hull to rotors
-        ctx.strokeStyle = curDrone === 'GUARD' ? '#fbbf24' : curDrone === 'STANDARD' ? '#e2e8f0' : colors.dark;
-        ctx.lineWidth = curDrone === 'GUARD' ? 5 : 4;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(rotorPositions[0][0], rotorPositions[0][1]);
-        ctx.lineTo(rotorPositions[3][0], rotorPositions[3][1]);
-        ctx.moveTo(rotorPositions[1][0], rotorPositions[1][1]);
-        ctx.lineTo(rotorPositions[2][0], rotorPositions[2][1]);
-        ctx.stroke();
-
-        // === Custom Silhouette & Paint Job per Shop Drone ===
-        if (curDrone === 'SPEEDSTER') {
-          // Thunder Blue & Gold Swept Delta-Wing Interceptor
-          ctx.fillStyle = colors.main;
-          ctx.strokeStyle = colors.dark;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(0, -25);
-          ctx.lineTo(29, 13);
-          ctx.lineTo(10, 9);
-          ctx.lineTo(0, 20);
-          ctx.lineTo(-10, 9);
-          ctx.lineTo(-29, 13);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // Glossy blue inner wing highlight
-          ctx.fillStyle = 'rgba(147, 197, 253, 0.35)';
-          ctx.beginPath();
-          ctx.moveTo(0, -21);
-          ctx.lineTo(18, 6);
-          ctx.lineTo(0, 2);
-          ctx.lineTo(-18, 6);
-          ctx.closePath();
-          ctx.fill();
-
-          // Golden lightning chevron trim
-          ctx.strokeStyle = colors.accent;
-          ctx.lineWidth = 3;
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(-15, 6);
-          ctx.lineTo(0, -10);
-          ctx.lineTo(15, 6);
-          ctx.stroke();
-
-          // Pointed golden canopy
-          ctx.fillStyle = colors.dark;
-          ctx.beginPath();
-          ctx.moveTo(0, -15);
-          ctx.lineTo(7, 1);
-          ctx.lineTo(0, 6);
-          ctx.lineTo(-7, 1);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = colors.visor;
-          ctx.beginPath();
-          ctx.moveTo(0, -11);
-          ctx.lineTo(4, -1);
-          ctx.lineTo(-4, -1);
-          ctx.closePath();
-          ctx.fill();
-        } else if (curDrone === 'MAGNET') {
-          // Emerald Green & Lime U-Shaped Horseshoe Magnet Collector
-          ctx.fillStyle = colors.main;
-          ctx.strokeStyle = colors.dark;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(-19, -18);
-          ctx.lineTo(-19, 4);
-          ctx.quadraticCurveTo(-19, 20, 0, 20);
-          ctx.quadraticCurveTo(19, 20, 19, 4);
-          ctx.lineTo(19, -18);
-          ctx.lineTo(10, -18);
-          ctx.lineTo(10, 2);
-          ctx.quadraticCurveTo(10, 10, 0, 10);
-          ctx.quadraticCurveTo(-10, 10, -10, 2);
-          ctx.lineTo(-10, -18);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // Red N-pole & Blue S-pole magnetic prong tips
-          ctx.fillStyle = '#ef4444';
-          ctx.beginPath();
-          ctx.roundRect(-20, -23, 11, 7, 2);
-          ctx.fill();
-          ctx.fillStyle = '#3b82f6';
-          ctx.beginPath();
-          ctx.roundRect(9, -23, 11, 7, 2);
-          ctx.fill();
-
-          // Glowing central lime collector core
-          ctx.fillStyle = colors.dark;
-          ctx.beginPath();
-          ctx.arc(0, 6, 9, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = colors.light;
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.fillStyle = colors.accent;
-          ctx.beginPath();
-          ctx.arc(0, 6, 4.5 + Math.sin(now * 0.012) * 1.2, 0, Math.PI * 2);
-          ctx.fill();
-        } else if (curDrone === 'GUARD') {
-          // Royal Indigo & Gold Heavy Hexagonal Shield-King
-          ctx.fillStyle = colors.main;
-          ctx.strokeStyle = colors.accent;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(0, -23);
-          ctx.lineTo(22, -11);
-          ctx.lineTo(19, 15);
-          ctx.lineTo(0, 23);
-          ctx.lineTo(-19, 15);
-          ctx.lineTo(-22, -11);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-
-          // Golden king crown crest on nose
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.moveTo(-10, -12);
-          ctx.lineTo(-6, -19);
-          ctx.lineTo(0, -14);
-          ctx.lineTo(6, -19);
-          ctx.lineTo(10, -12);
-          ctx.closePath();
-          ctx.fill();
-
-          // Heavy armored cockpit + cyan visor
-          ctx.fillStyle = colors.dark;
-          ctx.beginPath();
-          ctx.roundRect(-11, -8, 22, 17, 5);
-          ctx.fill();
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          ctx.fillStyle = colors.visor;
-          ctx.beginPath();
-          ctx.roundRect(-7, -5, 14, 6, 2.5);
-          ctx.fill();
-        } else {
-          // STANDARD: Rescue Red & White Heroic Quad-Rotor
-          ctx.fillStyle = colors.main;
-          ctx.strokeStyle = colors.accent;
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.roundRect(-20, -16, 40, 32, 9);
-          ctx.fill();
-          ctx.stroke();
-
-          // White sheen band on upper hull
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-          ctx.beginPath();
-          ctx.roundRect(-17, -13, 34, 9, 5);
-          ctx.fill();
-
-          // Dark cockpit + glossy cyan visor
-          ctx.fillStyle = '#0f172a';
-          ctx.beginPath();
-          ctx.roundRect(-10, -10, 20, 15, 4);
-          ctx.fill();
-          ctx.fillStyle = colors.visor;
-          ctx.beginPath();
-          ctx.roundRect(-7, -8, 14, 5, 2);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-          ctx.beginPath();
-          ctx.roundRect(-6, -7, 7, 2.5, 1);
-          ctx.fill();
-        }
-
-        // Lv.6+: Golden cockpit trim on non-Guard drones
-        if (p.weaponLevel >= 6 && curDrone === 'STANDARD') {
-          ctx.strokeStyle = '#fde047';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.roundRect(-10, -10, 20, 15, 4);
-          ctx.stroke();
-        }
-
-        // Lv.7+: Glowing twin wingtip energy pods
-        if (p.weaponLevel >= 7) {
-          ctx.fillStyle = '#fde047';
-          ctx.beginPath();
-          ctx.arc(-28, 8, 4, 0, Math.PI * 2);
-          ctx.arc(28, 8, 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // Rotors (with drone-themed spin rings & armored guards on Guard King)
-        const rotorAngle = now * (0.02 + p.weaponLevel * 0.002 + (curDrone === 'SPEEDSTER' ? 0.01 : 0));
-        rotorPositions.forEach(([rx, ry]) => {
-          ctx.save();
-          ctx.translate(rx, ry);
-          ctx.strokeStyle =
-            curDrone === 'GUARD' ? 'rgba(251, 191, 36, 0.85)' : 'rgba(255, 255, 255, 0.28)';
-          ctx.lineWidth = curDrone === 'GUARD' ? 2.5 : 1.5;
-          ctx.beginPath();
-          ctx.arc(0, 0, 12, 0, Math.PI * 2);
-          ctx.stroke();
-
-          ctx.rotate(rotorAngle);
-          ctx.strokeStyle = curDrone === 'STANDARD' ? '#ffffff' : colors.light;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(-11, 0);
-          ctx.lineTo(11, 0);
-          ctx.stroke();
-          ctx.restore();
-        });
+        drawDrone(ctx, curDrone, now, p.weaponLevel);
 
         // Lv.MAX Overboost Orbiting Golden Stars (1 star per Overboost ★, up to 5)
         if (p.overboostLevel > 0) {
@@ -3606,13 +3527,18 @@ export default function App() {
       }
 
       ctx.restore();
+      if (bossIntro.current > 0) {
+        drawBossIntro(ctx, bossIntro.current, drawBossCfg.name, gameState.stage,
+          drawBossCfg.accentColor, reducedMotion.matches);
+      }
     };
 
     animationFrameId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animationFrameId);
-  }, [update]);
+  }, [update, difficulty]);
 
   const nextStage = () => {
+    if (gameState.stage === 'KING') return returnToTitle();
     soundManager.unlock();
     soundManager.playButtonClick();
     const nextIndex = STAGES.indexOf(gameState.stage) + 1;
@@ -3643,8 +3569,20 @@ export default function App() {
     }
   };
 
+  const hasMagnet = magnetRange(loadout.hasMagnet, upgrades.selectedDrone, difficulty) > 0;
+  const isKing = gameState.stage === 'KING';
+  const powerItem = seasonalItem(gameState.stage, 'ORIN', 0);
+  const powerName = powerItem ? names[powerItem] : '王林';
+  const isMax = player.weaponLevel >= MAX_WEAPON_LEVEL;
+  const needed = isMax
+    ? OVERBOOST_EXP_NEEDED
+    : WEAPON_EXP_TABLE[player.weaponLevel] || 1;
+  const filledCount = Math.min(needed, Math.max(0, player.weaponExp));
+  const remaining = Math.max(0, needed - filledCount);
   const currentBriefing = STAGE_BRIEFING[gameState.stage];
   const currentBossCfg = BOSS_CONFIG[gameState.stage];
+  const nextMission = badges.find(b => !b.earned && !b.boss);
+  const stageBadge = badges.find(b => b.key === gameState.stage);
   const isSurfaceFinale = gameState.stage === 'FINAL';
   const isGrandFinale = gameState.stage === 'URA_FINAL';
   const inUraWorld = isUraStage(gameState.stage);
@@ -3653,33 +3591,57 @@ export default function App() {
   const pilotRankPct = getPilotRankProgressPct(totalScore);
 
   return (
-    <div className="relative w-full h-[100dvh] flex flex-col xl:flex-row items-center justify-center bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 font-sans select-none p-2 sm:p-3 overflow-hidden">
+    <div className="game-screen relative w-full h-[100dvh] flex flex-col xl:flex-row items-center justify-center bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-50 font-sans select-none p-2 sm:p-3 overflow-hidden">
       {/* Game Container (Top Stage & Score Bar + 3:4 Playfield + Bottom Status & Items Bar) */}
-      <div className="flex flex-col w-full max-w-[min(600px,calc((100dvh-146px)*0.75))] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.3)] border-[5px] border-white ring-1 ring-emerald-900/10 rounded-[28px] overflow-hidden bg-white">
+      <div
+        className="game-frame relative flex flex-col w-full shadow-[0_24px_60px_-15px_rgba(15,23,42,0.3)] border-[5px] border-white ring-1 ring-emerald-900/10 rounded-[28px] overflow-hidden bg-white"
+        data-overlay={!canPause || isPaused}
+        data-show-sound={(gameState.status === 'START' || isPaused) && !showGuide && !showShop && !menu && !farmOpen}
+      >
+        {notice && !showGuide && !isPaused && !announcingBoss && gameState.status !== 'START' && (
+          <motion.div
+            key={notice.title}
+            role="status"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="badge-notice pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-full border-2 border-amber-300 bg-indigo-950 px-3 py-1 text-xs font-bold text-white shadow-lg"
+          >
+            <span className="text-amber-300">バッジ獲得！</span> {notice.boss ? <img className="inline size-5" src={notice.icon} alt="" /> : notice.icon} {notice.title}
+          </motion.div>
+        )}
         {/* Dedicated Top Bar: Stage (春 etc.), Apple Count & Score (plenty of room so stage name never clips!) */}
-        <div className="w-full bg-white border-b-2 border-emerald-100 px-3 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+        <div className="scoreboard w-full bg-white border-b-2 border-emerald-100 px-3 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+          {gameState.status === 'START' ? (
+            <button type="button" className="player-switch" onClick={() => onSwitch(isMuted)}
+              disabled={farmOpen || !!showGuide || menu || showShop}
+              aria-label={`ユーザー切替　${playerName ?? 'ゲスト'}`}>
+              <UsersRound size={17} className="shrink-0" />
+              <bdi className="truncate">{playerName ?? 'ゲスト'}</bdi>
+              <span className="shrink-0">切替</span>
+            </button>
+          ) : (
           <div className="flex items-center gap-1.5 text-emerald-700 shrink-0">
             <Leaf className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-500 shrink-0" />
             <span className="text-xs sm:text-sm font-extrabold whitespace-nowrap">
-              {STAGES_JP[gameState.stage]}
+              {rush ? '連戦 ' + gameState.level + '/8' : STAGES_JP[gameState.stage]}
             </span>
           </div>
+          )}
 
           <div className="flex items-center gap-2.5 sm:gap-3.5 shrink-0">
-            {/* Fruit Bank Count */}
-            <div
+            {!isPaused && <div
               className={`flex items-center gap-0.5 leading-none shrink-0 ${
                 feverActive ? 'text-amber-500 animate-pulse' : 'text-rose-600'
               }`}
-              title="ショップで使える果物の数"
+              title="農園コインの枚数"
             >
               <span className="text-xs sm:text-sm leading-none">
-                {feverActive ? '🌈' : '🍎'}
+                {feverActive ? '🌈' : <Coin />}
               </span>
               <span className="text-xs sm:text-base font-extrabold tabular-nums">
                 {fruitBank}
               </span>
-            </div>
+            </div>}
 
             <div className="flex items-center gap-1 leading-none text-orange-600" title="いまのスコア">
               <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500 shrink-0" />
@@ -3691,16 +3653,13 @@ export default function App() {
         </div>
 
         {/* Playfield Area - 100% clear of HUD overlays */}
-        <div className="relative w-full aspect-[3/4] overflow-hidden bg-emerald-900">
+        <div className="playfield relative w-full aspect-[3/4] overflow-hidden bg-emerald-900">
           <canvas
             ref={canvasRef}
             width={CANVAS_WIDTH}
             height={CANVAS_HEIGHT}
             className="w-full h-full object-contain bg-emerald-900 touch-none block"
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={handleTouchEnd}
+            {...dragHandlers}
           />
 
           {/* Overlays */}
@@ -3712,28 +3671,31 @@ export default function App() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className="absolute inset-0 flex flex-col items-center justify-between px-3 py-3 sm:px-5 sm:py-4 text-center overflow-hidden bg-gradient-to-b from-sky-400 via-emerald-500 to-green-800"
+                inert={farmOpen}
+                className="title-screen absolute inset-0 flex flex-col items-center justify-between px-3 py-3 sm:px-5 sm:py-4 text-center overflow-x-hidden bg-gradient-to-b from-sky-400 via-emerald-500 to-green-800"
               >
                 {/* Illustrated Orchard Hero Backdrop (Apples, Drone & Bugs) */}
                 <img
                   src={titleBackdropUrl}
-                  alt="りんごとドローンと虫たちのわくわくハイテク農園"
+                  alt="りんご畑でアブラムシ女王とカミキリ大将に立ち向かうドローン"
                   referrerPolicy="no-referrer"
                   className="absolute inset-0 w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-b from-sky-950/15 via-transparent to-emerald-950/55" />
+
+                <TitleFlight id={upgrades.selectedDrone} />
 
                 {/* Top Title Lockup (High-contrast sticker typography & crisp score card over open sky) */}
                 <motion.div
                   initial={{ scale: 0.92, y: 10 }}
                   animate={{ scale: 1, y: 0 }}
                   transition={{ duration: 0.25 }}
-                  className="relative z-10 flex flex-col items-center gap-1"
+                  className="title-heading relative z-10 flex flex-col items-center gap-1"
                 >
-                  <p className="inline-block px-3 py-0.5 rounded-full bg-emerald-700/95 border border-white/85 text-[10px] sm:text-xs font-extrabold tracking-wider text-white shadow-md">
-                    わくわくハイテク農園
-                  </p>
-                  <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] mt-0.5 flex flex-col items-center">
+                  <div className="farm-sign">
+                    <Sprout size={16} aria-hidden="true" />わくわくハイテク農園
+                  </div>
+                  <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08] mt-0.5 flex flex-col items-center whitespace-nowrap">
                     <span className="block text-red-500 [text-shadow:2.5px_0_0_#fff,-2.5px_0_0_#fff,0_2.5px_0_#fff,0_-2.5px_0_#fff,2px_2px_0_#fff,-2px_2px_0_#fff,2px_-2px_0_#fff,-2px_-2px_0_#fff,0_5px_0_rgba(127,29,29,0.9),0_7px_10px_rgba(15,23,42,0.3)]">
                       りんご畑へ
                     </span>
@@ -3763,30 +3725,41 @@ export default function App() {
                 </motion.div>
 
                 {/* Compact Bottom Bar (Keeps center drone, apples & bugs fully visible) */}
-                <div className="relative z-10 w-full flex flex-col items-center gap-2">
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={startGame}
-                      className="child-button !text-xl sm:!text-2xl !px-8 sm:!px-11 !py-2.5 sm:!py-3 whitespace-nowrap"
-                    >
-                      <span className="flex items-center gap-2">
-                        スタート！ <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
-                      </span>
-                    </button>
+                <div className="title-menu relative z-10 w-full flex flex-col items-center gap-2">
+                  <div className="title-actions">
+                    {checkpoint ? (
+                      <div className="run-options">
+                        <button type="button" className="resume-run"
+                          onClick={() => chooseStage(checkpoint.stage, checkpoint.rush, checkpoint)}>
+                          <span className="flex items-center justify-center gap-1">つづきから <Play size={16} fill="currentColor" /></span>
+                          <small>{checkpoint.stage === 'KING' ? '隠しステージ' : (checkpoint.rush ? '連戦 ' : 'ステージ ') + (STAGES.indexOf(checkpoint.stage) + 1)} ・ {STAGES_JP[checkpoint.stage].split('：')[0]} ・ {modes[checkpoint.difficulty].name}</small>
+                        </button>
+                        <button type="button" className="new-run" onClick={startGame}>はじめから</button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={startGame}
+                        className="child-button !text-xl sm:!text-2xl !px-8 sm:!px-11 !py-2.5 sm:!py-3 whitespace-nowrap"
+                      >
+                        <span className="flex items-center gap-2">
+                          スタート！ <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
                       onClick={() => {
                         soundManager.unlock();
                         soundManager.playButtonClick();
-                        setShowGuide(false);
+                        setShowGuide(null);
                         setShowShop(true);
                       }}
                       className="px-4 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 border-2 border-white font-extrabold text-xs sm:text-sm shadow-lg flex items-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
                     >
                       <ShoppingBag className="w-4 h-4 shrink-0" />
-                      ショップ 🍎{fruitBank}
+                      <span>ショップ <Coin />{fruitBank}</span>
                     </button>
 
                     <button
@@ -3795,7 +3768,7 @@ export default function App() {
                         soundManager.unlock();
                         soundManager.playButtonClick();
                         setShowShop(false);
-                        setShowGuide(true);
+                        setShowGuide('HOWTO');
                       }}
                       className="px-4 py-2.5 rounded-full bg-white/95 hover:bg-emerald-50 text-emerald-800 border-2 border-emerald-400 font-extrabold text-xs sm:text-sm shadow-lg flex items-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0"
                     >
@@ -3803,43 +3776,41 @@ export default function App() {
                       ゲームの説明
                     </button>
 
-                    {uraUnlocked && (
-                      <button
-                        type="button"
-                        onClick={startUraGame}
-                        className="px-4 py-2 rounded-full bg-purple-700/95 hover:bg-purple-600 text-white border-2 border-purple-300/80 font-bold text-xs sm:text-sm shadow-lg flex items-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                        うらから遊ぶ（Lv.5〜）
-                      </button>
-                    )}
-                  </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundManager.unlock();
+                        soundManager.playButtonClick();
+                        setShowGuide('BADGES');
+                      }}
+                      className="rounded-full bg-indigo-600 border-2 border-white text-white font-extrabold text-xs sm:text-sm shadow-lg flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap active:scale-95"
+                    >
+                      <Medal className="size-4 text-amber-300" />
+                      バッジ {badges.filter(b => b.earned).length}/{badges.length}
+                    </button>
 
-                  <div className="grid grid-cols-2 gap-2 w-full max-w-md bg-white/92 backdrop-blur-md rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-left shadow-lg border border-white/90">
-                    <div className="pr-2 border-r border-zinc-200/90">
-                      <div className="flex items-center gap-1 text-emerald-700">
-                        <Target className="w-3.5 h-3.5 shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-extrabold">遊び方</span>
-                      </div>
-                      <p className="text-[10px] sm:text-[11px] text-zinc-700 font-bold leading-snug">
-                        全8ステージ・2回まで復活OK
-                      </p>
-                    </div>
-                    <div className="pl-0.5">
-                      <div className="flex items-center gap-1 text-orange-600">
-                        <Cpu className="w-3.5 h-3.5 shrink-0" />
-                        <span className="text-[11px] sm:text-xs font-extrabold">操作</span>
-                      </div>
-                      <p className="text-[10px] sm:text-[11px] text-zinc-700 font-bold leading-snug">
-                        なぞる / キー移動（たま自動）
-                      </p>
-                    </div>
+                    <button type="button" onClick={()=>{soundManager.unlock();setMenu(true)}}
+                      className="w-full flex items-center justify-center gap-2 rounded-2xl bg-indigo-950/95 text-xs font-bold text-white border border-white shadow-md">
+                      <span>ステージ選択・設定</span>
+                      <span className="text-amber-200">ボスラッシュ</span>
+                      <span className="rounded-lg bg-white/20 px-1.5 py-1 text-[10px]">{mode.name}</span>
+                    </button>
                   </div>
                 </div>
               </motion.div>
             )}
 
-            {gameState.status === 'STAGE_INTRO' && (
+            {gameState.status === 'STAGE_INTRO' && showTouchGuide && (
+              <TouchGuide
+                key="touch-guide"
+                onClose={() => {
+                  soundManager.playButtonClick();
+                  setShowTouchGuide(false);
+                }}
+              />
+            )}
+
+            {gameState.status === 'STAGE_INTRO' && !showTouchGuide && (
               <motion.div
                 key={`intro-${gameState.stage}`}
                 initial={{ opacity: 0, y: 10 }}
@@ -3856,131 +3827,98 @@ export default function App() {
                         {STAGES_JP[gameState.stage]}
                       </h2>
                       <span className="text-[11px] sm:text-xs font-bold text-white/95 shrink-0 tabular-nums">
-                        {inUraWorld ? 'うら ' : ''}ステージ {currentBriefing.stageNum} / {STAGES.length}
+                        {isKing ? '隠しステージ' : (inUraWorld ? 'うら ' : '') + 'ステージ ' + currentBriefing.stageNum + ' / ' + STAGES.length}
                       </span>
                     </div>
                     <p className="text-[11px] sm:text-xs font-bold text-white/95 mt-0.5 leading-snug">
-                      {currentBriefing.tagline}
+                      {mode.name} ・ {rush?'ボスラッシュ':currentBriefing.tagline}
                     </p>
                   </div>
 
                   {/* Scrollable Compact Briefing Body */}
                   <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-4 py-2 sm:py-3 flex flex-col justify-between gap-2 sm:gap-2.5 text-left">
-                    {/* Enemies in this stage */}
-                    <div>
-                      <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-zinc-800 mb-1">
-                        <Bug className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span>出てくる虫たち</span>
-                      </div>
-                      <div className={`grid gap-1.5 ${currentBriefing.enemies.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
-                        {currentBriefing.enemies.map(enemy => (
-                          <div
-                            key={enemy.name}
-                            className="flex items-center gap-2 bg-zinc-50 rounded-xl px-2 py-1.5 border border-zinc-200/80"
-                          >
-                            <span className="text-xl sm:text-2xl leading-none shrink-0">{enemy.emoji}</span>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1">
-                                <span className="text-[11px] sm:text-xs font-bold text-zinc-900 truncate">
-                                  {enemy.name}
-                                </span>
-                                {enemy.isNew && (
-                                  <span className="text-[9px] sm:text-[10px] font-extrabold text-orange-600 shrink-0">
-                                    NEW
-                                  </span>
-                                )}
-                              </div>
-                              <p className="text-[10px] font-bold text-zinc-600 leading-tight">
-                                {enemy.desc}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
+                    {difficulty === 'hard' && (
+                      <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-relaxed text-rose-900">
+                        {rush ? '赤い帯はバリアでも半分のダメージ！' : '道中も赤い帯に注意！'}
+                        ボスのHPが半分になったら、左右によけたあとに上下にもよけよう。復活はあと{gameState.continuesLeft}回。
+                      </p>
+                    )}
+                    {hasMagnet && (
+                      <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900">
+                        <Magnet className="size-4 shrink-0" />
+                        アイテムの下に回りこもう！ 緑の半円に入ると、じしゃくが横から引き寄せるよ。
+                      </p>
+                    )}
+                    {!rush && <PilotTip stage={gameState.stage} />}
+                    {rush ? <p className="text-xs font-bold">アイテムで回復・強化！ 川の宝物と味方は道中だけに出るよ。</p>
+                      : <SeasonGuide stage={gameState.stage} difficulty={difficulty} />}
+                    <EnemyGuide stage={gameState.stage} rush={rush}
+                      badge={isKing ? '★ 星に挑戦！' : rush ? '連続バトル' : stageBadge?.earned ? '🏅 獲得済み' : '🏅 初勝利でバッジ！'} />
                     <div className="h-px bg-zinc-200/80 shrink-0" />
-
-                    {/* Stage Boss Spotlight */}
-                    <div>
-                      <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-zinc-800 mb-1">
-                        <Shield className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                        <span>このステージのボス</span>
-                      </div>
-                      <div className="flex items-center gap-2.5 bg-amber-50/80 rounded-xl px-2.5 py-2 border border-amber-200/90">
-                        <span className="text-3xl sm:text-4xl leading-none shrink-0">
-                          {currentBriefing.bossEmoji}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-extrabold text-zinc-900">
-                            {currentBossCfg.name}
-                          </div>
-                          <p className="text-[10px] sm:text-xs font-bold text-zinc-700 leading-snug mt-0.5">
-                            {currentBriefing.bossAttackDesc}
-                          </p>
+                    <Daily data={daily}/>
+                    {rush && <p className="text-sm text-indigo-800 font-bold">ボスラッシュ！ 8体連続。1勝ごとに元気＋18、レベル＋1。</p>}
+                    {!rush && nextMission && (
+                      <div className="flex items-center gap-2 rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-2 text-indigo-950">
+                        <span aria-hidden="true" className="text-xl">{nextMission.icon}</span>
+                        <div className="flex-1">
+                          <p className="text-[10px] font-extrabold text-indigo-700">ミッション</p>
+                          <p className="text-xs font-bold">{nextMission.task}</p>
                         </div>
+                        <span className="text-xs font-extrabold tabular-nums">{nextMission.progress} / {nextMission.goal}</span>
                       </div>
-                    </div>
-
-                    <div className="h-px bg-zinc-200/80 shrink-0" />
-
-                    {/* Fruits & Items */}
-                    <div>
-                      <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-zinc-800 mb-1">
-                        <Leaf className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-                        <span>りんご と もも</span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5 text-center">
-                        {FRUIT_GUIDE.map(item => (
-                          <div
-                            key={item.name}
-                            className="bg-zinc-50 rounded-xl px-1 py-1.5 border border-zinc-200/80 flex flex-col items-center"
-                          >
-                            <span
-                              className={`text-lg sm:text-xl leading-none inline-block ${
-                                item.flip ? 'rotate-180' : ''
-                              }`}
-                            >
-                              {item.icon}
-                            </span>
-                            <span className="text-[10px] sm:text-xs font-bold text-zinc-900 mt-0.5">
-                              {item.name}
-                            </span>
-                            <span className="text-[9px] sm:text-[10px] font-bold text-zinc-600 leading-tight">
-                              {item.shortDesc}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    )}
                   </div>
 
                   {/* Pinned Launch Footer (Always Visible) */}
-                  <div className="shrink-0 px-3 sm:px-5 py-2.5 sm:py-3 bg-zinc-50/90 border-t border-zinc-200/80 flex items-center justify-center gap-2 sm:gap-3">
-                    <button
-                      type="button"
+                  <div className="stage-actions shrink-0 bg-zinc-50 border-t border-zinc-200">
+                    <button type="button" className="stage-home" onClick={returnToTitle}>
+                      <Home size={16} />タイトルに戻る
+                    </button>
+                    <button type="button" className="stage-shop"
                       onClick={() => {
                         soundManager.unlock();
                         soundManager.playButtonClick();
                         setShowShop(true);
-                      }}
-                      className="px-4 sm:px-5 py-2 sm:py-3 rounded-full bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-amber-400 font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
-                    >
-                      <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                      ショップ 🍎{fruitBank}
+                      }}>
+                      <span className="flex items-center gap-1"><ShoppingBag size={14} />ショップ</span>
+                      <span><Coin />{fruitBank}</span>
                     </button>
-                    <button
-                      type="button"
-                      onClick={beginStagePlay}
-                      className="child-button !text-base sm:!text-xl !px-8 sm:!px-12 !py-2 sm:!py-3 whitespace-nowrap"
-                    >
-                      <span className="flex items-center gap-2">
-                        出発！ <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current" />
-                      </span>
+                    <button type="button" onClick={beginStagePlay} className="stage-launch">
+                      出発！ <Play className="size-4 fill-current" />
                     </button>
                   </div>
                 </div>
               </motion.div>
+            )}
+
+            {gameState.status==='VICTORY' && (
+             <div key="victory" className="victory absolute inset-0 flex flex-col justify-center items-center text-white font-extrabold">
+               <div className="burst">{Array.from({length:24},(_,i)=><i key={i} style={{transform:'rotate('+i*15+'deg)'}}/>)}</div>
+               <p className="relative text-3xl drop-shadow-lg">{rush?'撃破！ '+gameState.level+' / 8':'ステージクリア！'}</p>
+               {!rush && <p className="relative text-yellow-300 text-4xl">{'★'.repeat(stars)}{'☆'.repeat(3-stars)}</p>}
+               <p className="relative text-sm mt-2">{rush?(isGrandFinale?'全ボス撃破！':'元気＋18 ・ 次のボスへ！'):isKing?'虫キングの逆襲を食い止めた！':mastered && isGrandFinale?'隠しステージ「虫キングの逆襲」解放！':mastered?'全8面達成！ オーロラ機を使えるよ！':currentBossCfg.name+' をたおした！'}</p>
+             </div>
+            )}
+            {gameState.status==='RUSH_CLEAR' && (
+              <div key="rush-won" className="absolute inset-0 bg-indigo-950 text-white text-center flex flex-col items-center justify-center gap-3 p-4 font-bold">
+                <Trophy size={48} className="text-yellow-300"/>
+                <h2 className="text-2xl text-amber-200">ボスラッシュ制覇！</h2>
+                <div className="flex">{STAGES.map(s=><img key={s} className="w-[12.5%]" src={bossSprite(s).src} alt=""/>)}</div>
+                <p>{mode.name} ・ {player.score.toLocaleString()}点</p>
+                <p className="text-amber-200 text-sm">称号「連戦覇者」獲得！</p>
+                <button onClick={returnToTitle} className="child-button">ホームに戻る</button>
+              </div>
+            )}
+            {gameState.status === 'QUIZ' && (
+              <StageQuiz
+                key="quiz"
+                stage={gameState.stage}
+                stars={stars} question={question}
+                onReward={() => {earnFruit(QUIZ_REWARD);dailyTick('quiz')}}
+                onContinue={() => setGameState(prev => ({
+                  ...prev, status: prev.stage === 'URA_FINAL' ? 'ENDING' : 'STAGE_CLEAR',
+                }))}
+              />
             )}
 
             {gameState.status === 'STAGE_CLEAR' && (
@@ -3990,7 +3928,7 @@ export default function App() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className={`absolute inset-0 flex flex-col items-center justify-center backdrop-blur-md p-5 sm:p-8 text-center ${
+                className={`results-screen absolute inset-0 flex flex-col items-center justify-center backdrop-blur-md p-5 sm:p-8 text-center ${
                   isSurfaceFinale
                     ? 'bg-gradient-to-b from-indigo-600/95 to-purple-800/95'
                     : isGrandFinale
@@ -3998,7 +3936,7 @@ export default function App() {
                     : 'bg-gradient-to-b from-emerald-500/95 to-green-700/95'
                 }`}
               >
-                <Trophy className="w-11 h-11 sm:w-14 sm:h-14 text-amber-300 mb-1.5 drop-shadow-lg shrink-0" />
+                <div className="text-3xl text-amber-300 drop-shadow-md">{'★'.repeat(stars)}{'☆'.repeat(3-stars)}</div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-1 drop-shadow-md">
                   {isGrandFinale
                     ? '全8ステージ 完全クリア！'
@@ -4007,8 +3945,8 @@ export default function App() {
                     : 'やったね！'}
                 </h2>
                 <p className="text-white/95 font-bold text-xs sm:text-sm mb-3 leading-snug">
-                  {isGrandFinale ? (
-                    <>表もうらも最後まで守りきったよ！きみは最強のパイロット！</>
+                  {isKing ? <>虫キングをたおしたよ！ 農園はもう安心だ！</> : isGrandFinale ? (
+                    <>表もうらも最後まで守りきったよ！</>
                   ) : isSurfaceFinale ? (
                     <>わくわくハイテク農園の1年を守りきったよ！手ごわい「うらステージ」出現！</>
                   ) : (
@@ -4025,11 +3963,11 @@ export default function App() {
                   {/* Detailed Score Breakdown */}
                   <div className="mt-2 pt-2 border-t border-zinc-200 space-y-1 text-[11px] sm:text-xs font-bold text-zinc-700 tabular-nums">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-600">🐛 虫・ボスたいじ（{player.bugsDefeated}匹）</span>
+                      <span className="text-zinc-600">💥 敵・ボス撃破（{player.bugsDefeated}体）</span>
                       <span className="text-zinc-900">+{player.scoreBreakdown.bugs.toLocaleString()}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-600">🍎 果物しゅうかく（{player.harvestCount}こ）</span>
+                      <span className="text-zinc-600">🧺 アイテム（{player.harvestCount}こ）</span>
                       <span className="text-zinc-900">+{player.scoreBreakdown.fruits.toLocaleString()}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -4040,7 +3978,7 @@ export default function App() {
 
                   {stageClearBonus && (
                     <div className="mt-2 bg-emerald-50/90 rounded-xl px-2.5 py-1.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-800 tabular-nums border border-emerald-200/80">
-                      このステージ：{stageClearBonus.bugs}匹（{stageClearBonus.rank}） → +{stageClearBonus.scoreBonus.toLocaleString()}点 ＆ 🍎+{stageClearBonus.fruitBonus}
+                      このステージ：{stageClearBonus.bugs}体（{stageClearBonus.rank}） → +{stageClearBonus.scoreBonus.toLocaleString()}点 ＆ <Coin />+{stageClearBonus.fruitBonus}
                     </div>
                   )}
                   <div className={`mt-2 rounded-xl px-2.5 py-1.5 border text-left ${pilotRank.bgColor} ${pilotRank.borderColor}`}>
@@ -4064,14 +4002,14 @@ export default function App() {
                   </div>
                 </div>
 
-                {!isGrandFinale && (
+                {!isGrandFinale && !isKing && (
                   <p className="text-amber-100 text-[11px] sm:text-xs font-bold mb-2.5">
                     次のステージでドローンがパワーアップするよ！
                   </p>
                 )}
 
                 <div className="flex flex-wrap items-center justify-center gap-2.5">
-                  <button
+                  {!isKing && <button
                     type="button"
                     onClick={() => {
                       soundManager.unlock();
@@ -4081,8 +4019,8 @@ export default function App() {
                     className="px-5 py-2.5 sm:py-3 rounded-full bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-white font-extrabold text-sm sm:text-base shadow-lg flex items-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap shrink-0 tabular-nums"
                   >
                     <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-                    農園ショップ 🍎{fruitBank}
-                  </button>
+                    農園ショップ <Coin />{fruitBank}
+                  </button>}
 
                   <button
                     type="button"
@@ -4090,7 +4028,7 @@ export default function App() {
                     className="child-button !text-base sm:!text-xl !px-7 sm:!px-10 !py-2.5 sm:!py-3 whitespace-nowrap"
                   >
                     <span className="flex items-center gap-2">
-                      {isGrandFinale
+                      {isKing ? 'タイトルに戻る' : isGrandFinale
                         ? 'エンディングへ'
                         : isSurfaceFinale
                         ? 'うらステージへ！'
@@ -4105,6 +4043,8 @@ export default function App() {
             {gameState.status === 'ENDING' && (
               <EndingSequence
                 key="ending"
+                farmName={farmName}
+                title={activeTitle.name}
                 score={player.score}
                 scoreBreakdown={player.scoreBreakdown}
                 highScore={highScore}
@@ -4114,7 +4054,7 @@ export default function App() {
                 weaponLevel={player.weaponLevel}
                 maxWeaponLevel={MAX_WEAPON_LEVEL}
                 continuesLeft={gameState.continuesLeft}
-                maxContinues={MAX_CONTINUES}
+                maxContinues={initialContinues(difficulty)}
                 isPreview={false}
                 onReturnToTitle={returnToTitle}
               />
@@ -4127,9 +4067,9 @@ export default function App() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2 }}
-                className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-orange-500/95 to-rose-600/95 backdrop-blur-md p-4 sm:p-6 text-center"
+                className="results-screen absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-orange-500/95 to-rose-600/95 backdrop-blur-md p-4 sm:p-6 text-center"
               >
-                <Skull className="w-10 h-10 sm:w-12 sm:h-12 text-white mb-1 drop-shadow-lg shrink-0" />
+                <Skull className="size-8 text-white mb-1 drop-shadow-lg shrink-0" />
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-0.5 drop-shadow-md">
                   ざんねん！
                 </h2>
@@ -4138,10 +4078,10 @@ export default function App() {
                     ? gameState.reviveToBoss
                       ? 'ボス戦から復活してやり直せるよ！'
                       : 'このステージから復活して続けられるよ！'
-                    : '虫たちに負けちゃった…果物と機体は残っているよ！'}
+                    : '敵に負けちゃった…農園コインと機体は残っているよ！'}
                 </p>
 
-                <div className="bg-white rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 w-full max-w-[290px] sm:max-w-xs shadow-xl border border-rose-200 max-h-[60%] overflow-y-auto">
+                <div className="bg-white rounded-2xl p-3 sm:p-4 mb-3 sm:mb-4 w-full max-w-[290px] sm:max-w-xs shadow-xl border border-rose-200 ">
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-[11px] sm:text-xs font-bold text-zinc-500">スコア</span>
                     <span className="text-[10px] sm:text-xs font-bold text-emerald-700 truncate">
@@ -4152,14 +4092,16 @@ export default function App() {
                     {player.score.toLocaleString()}
                   </div>
 
+                  <details>
+                    <summary className="cursor-pointer py-1 text-xs font-bold text-rose-700">得点の内訳</summary>
                   {/* Detailed Score Breakdown */}
                   <div className="mt-2 pt-2 border-t border-zinc-200 space-y-1 text-[11px] sm:text-xs font-bold text-zinc-700 tabular-nums">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-600">🐛 虫・ボスたいじ（{player.bugsDefeated}匹）</span>
+                      <span className="text-zinc-600">💥 敵・ボス撃破（{player.bugsDefeated}体）</span>
                       <span className="text-zinc-900">+{player.scoreBreakdown.bugs.toLocaleString()}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-zinc-600">🍎 果物しゅうかく（{player.harvestCount}こ）</span>
+                      <span className="text-zinc-600">🧺 アイテム（{player.harvestCount}こ）</span>
                       <span className="text-zinc-900">+{player.scoreBreakdown.fruits.toLocaleString()}</span>
                     </div>
                     <div className="flex items-center justify-between gap-2">
@@ -4168,24 +4110,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="mt-2 pt-2 border-t border-zinc-200 flex items-center justify-center gap-1.5 text-xs font-bold text-rose-600">
-                    <span>のこり復活：</span>
-                    {Array.from({ length: Math.max(MAX_CONTINUES, gameState.continuesLeft) }).map(
-                      (_, idx) => (
-                        <Heart
-                          key={idx}
-                          className={`w-3.5 h-3.5 ${
-                            idx < gameState.continuesLeft
-                              ? 'text-rose-500 fill-rose-500'
-                              : 'text-zinc-300'
-                          }`}
-                        />
-                      )
-                    )}
-                    <span className="tabular-nums text-zinc-700 ml-0.5">
-                      ({gameState.continuesLeft}/{Math.max(MAX_CONTINUES, gameState.continuesLeft)})
-                    </span>
-                  </div>
+                  </details>
                   <div className={`mt-2 rounded-xl px-2.5 py-1.5 border text-left ${pilotRank.bgColor} ${pilotRank.borderColor}`}>
                     <div className="flex items-center justify-between gap-1 text-[11px] font-extrabold tabular-nums">
                       <span className={pilotRank.textColor}>
@@ -4207,63 +4132,30 @@ export default function App() {
                   </div>
                 </div>
 
-                {gameState.continuesLeft > 0 ? (
-                  <div className="flex flex-col items-center gap-2 w-full max-w-[270px] sm:max-w-xs">
-                    <button
-                      type="button"
-                      onClick={reviveGame}
-                      className="child-button w-full !bg-none !bg-white hover:!bg-amber-50 !text-orange-600 !shadow-[0_5px_0_0_rgba(228,228,231,1)] !text-base sm:!text-lg !py-2.5 sm:!py-3 !px-6 whitespace-nowrap"
-                    >
-                      <span className="flex items-center justify-center gap-2">
-                        <Heart className="w-5 h-5 text-rose-500 fill-rose-500" />
-                        復活して続ける！（あと{gameState.continuesLeft}回）
-                      </span>
+                <div className="grid w-full max-w-[290px] sm:max-w-xs gap-2 font-bold text-xs">
+                  {gameState.continuesLeft > 0 && (
+                    <button type="button" onClick={reviveGame}
+                      className="min-h-11 flex items-center justify-center gap-2 rounded-full bg-white text-rose-600 text-base shadow-md">
+                      <Heart className="size-5 fill-rose-500" /> 復活して続ける！（あと{gameState.continuesLeft}回）
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundManager.unlock();
-                        soundManager.playButtonClick();
-                        setShowShop(true);
-                      }}
-                      className="w-full px-5 py-2 rounded-full bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-white font-extrabold text-xs sm:text-sm shadow-md flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap tabular-nums"
-                    >
-                      <ShoppingBag className="w-4 h-4 shrink-0" />
-                      農園ショップで強化する（🍎{fruitBank}）
+                  )}
+                  <button type="button" onClick={() => {
+                    soundManager.unlock();
+                    soundManager.playButtonClick();
+                    setShowShop(true);
+                  }} className="flex justify-center items-center gap-1.5 min-h-11 rounded-full bg-amber-300 text-slate-950 shadow-md">
+                    <ShoppingBag className="size-4" /> 農園ショップで強化する（<Coin />{fruitBank}）
+                  </button>
+                  <div className="grid grid-cols-2 gap-2 text-white">
+                    <button type="button" onClick={() => rush ? chooseStage('SPRING', true) : isKing ? chooseStage('KING', false) : startGame()}
+                      className="min-h-11 flex justify-center items-center gap-1 bg-rose-800/70 rounded-full">
+                      <RotateCcw className="size-4" /> {rush ? '連戦をやり直す' : isKing ? '再挑戦' : '春からやり直す'}
                     </button>
-                    <button
-                      type="button"
-                      onClick={startGame}
-                      className="px-5 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white border border-white/40 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> ステージ1からやり直す
+                    <button type="button" onClick={returnToTitle} className="min-h-11 rounded-full border border-white">
+                      ホームに戻る
                     </button>
                   </div>
-                ) : (
-                  <div className="flex flex-col items-center gap-2.5 w-full max-w-[270px] sm:max-w-xs">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundManager.unlock();
-                        soundManager.playButtonClick();
-                        setShowShop(true);
-                      }}
-                      className="w-full px-5 py-2.5 rounded-full bg-amber-300 hover:bg-amber-200 text-slate-950 border-2 border-white font-extrabold text-sm sm:text-base shadow-lg flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer whitespace-nowrap tabular-nums"
-                    >
-                      <ShoppingBag className="w-4 h-4 shrink-0" />
-                      農園ショップで強化！（🍎{fruitBank}）
-                    </button>
-                    <button
-                      type="button"
-                      onClick={startGame}
-                      className="child-button w-full !bg-none !bg-white hover:!bg-amber-50 !text-orange-600 !shadow-[0_5px_0_0_rgba(228,228,231,1)] !text-lg sm:!text-xl whitespace-nowrap"
-                    >
-                      <span className="flex items-center justify-center gap-2">
-                        もう一回！ <RotateCcw className="w-5 h-5" />
-                      </span>
-                    </button>
-                  </div>
-                )}
+                </div>
               </motion.div>
             )}
             {isPaused && canPause && (
@@ -4273,64 +4165,48 @@ export default function App() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
-                className="absolute inset-0 flex items-center justify-center bg-slate-950/55 backdrop-blur-sm p-5 text-center"
+                className="pause-screen absolute inset-0 flex bg-slate-950/60 backdrop-blur-sm p-2"
               >
-                <div className="w-full max-w-[300px] sm:max-w-xs bg-white rounded-2xl p-5 sm:p-7 shadow-2xl border-2 border-amber-200 flex flex-col items-center">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mb-3">
-                    <Pause className="w-6 h-6 sm:w-7 sm:h-7 fill-current" />
-                  </div>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 mb-1">
-                    一時停止
-                  </h2>
-                  <p className="text-xs sm:text-sm font-bold text-zinc-600 mb-2">
-                    {STAGES_JP[gameState.stage]}
-                  </p>
-                  <div className="flex items-center gap-1 text-xs font-bold text-rose-600 mb-5">
-                    <span>のこり復活：</span>
-                    {Array.from({ length: Math.max(MAX_CONTINUES, gameState.continuesLeft) }).map(
-                      (_, idx) => (
-                        <Heart
-                          key={idx}
-                          className={`w-3.5 h-3.5 ${
-                            idx < gameState.continuesLeft
-                              ? 'text-rose-500 fill-rose-500'
-                              : 'text-zinc-300'
-                          }`}
-                        />
-                      )
-                    )}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={resumeGame}
-                    className="child-button w-full !text-lg sm:!text-xl !py-2.5 sm:!py-3 !px-6 whitespace-nowrap mb-2.5"
-                  >
-                    <span className="flex items-center justify-center gap-2">
-                      続ける！ <Play className="w-5 h-5 fill-current" />
+                <section className="pause-panel w-full max-w-2xl rounded-2xl bg-white shadow-xl overflow-hidden"
+                  aria-label="一時停止">
+                  <header className="flex items-center justify-between gap-1 bg-emerald-800 text-white px-3 py-2 font-bold">
+                    <h2 className="flex items-center gap-1 text-sm">
+                      <Pause className="size-4 fill-current" /> 一時停止
+                    </h2>
+                    <span className="text-xs">{STAGES_JP[gameState.stage]}</span>
+                    <span className="flex items-center gap-1 text-xs">
+                      復活 <Heart className="size-3.5 fill-rose-400 text-rose-200" /> {gameState.continuesLeft}
                     </span>
-                  </button>
+                  </header>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundManager.unlock();
-                      soundManager.playButtonClick();
-                      setShowGuide(true);
-                    }}
-                    className="w-full py-2.5 px-4 rounded-full bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 text-emerald-800 font-extrabold text-sm flex items-center justify-center gap-1.5 transition cursor-pointer mb-2.5"
-                  >
-                    <BookOpen className="w-4 h-4 shrink-0" /> ゲームの説明
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={returnToTitle}
-                    className="w-full py-2.5 px-4 rounded-full border-2 border-zinc-200 hover:bg-zinc-100 text-zinc-700 font-bold text-sm flex items-center justify-center gap-1.5 transition cursor-pointer"
-                  >
-                    <Home className="w-4 h-4" /> タイトルへ戻る
-                  </button>
-                </div>
+                  <div className="pause-details min-h-0 overflow-y-auto overscroll-contain px-2.5 py-2 space-y-2">
+                    <PickupGuide stage={gameState.stage} difficulty={difficulty} rush={rush}
+                      drone={upgrades.selectedDrone}
+                      powerHint={`あと${remaining}こ集めると${isMax ? player.overboostLevel >= 6 ? 'ボーナス' : 'さらに強化' : '攻撃レベルUP'}！`} />
+                    <Sensitivity value={sensitivity} change={setSensitivity} />
+                    <div className="grid grid-cols-2 gap-1 text-xs font-bold">
+                      <button type="button" onClick={() => {
+                        soundManager.unlock();
+                        soundManager.playButtonClick();
+                        setShowGuide('HOWTO');
+                      }} className="min-h-11 rounded-full bg-emerald-50 text-emerald-800 flex items-center justify-center gap-1">
+                        <BookOpen size={15} /> ゲームの説明
+                      </button>
+                      <button type="button" onClick={returnToTitle}
+                        className="min-h-11 rounded-full border border-slate-300 text-slate-800 flex items-center justify-center gap-1">
+                        <Home size={15} /> タイトルへ戻る
+                      </button>
+                    </div>
+                    <p className="text-center text-[11px] font-bold text-slate-600">
+                      「つづきから」でこのステージの最初から再開できます。
+                    </p>
+                  </div>
+                  <footer className="border-t border-slate-100 px-3 py-2 text-center">
+                    <button type="button" onClick={resumeGame} className="child-button w-full max-w-xs !text-base !py-2 min-h-11">
+                      <span className="flex items-center justify-center gap-2">続ける！ <Play className="size-4 fill-current" /></span>
+                    </button>
+                  </footer>
+                </section>
               </motion.div>
             )}
 
@@ -4344,6 +4220,7 @@ export default function App() {
                 gameState.status === 'STAGE_CLEAR' ||
                 gameState.status === 'GAMEOVER') && (
                 <OrchardShop
+                  difficulty={difficulty}
                   key="shop"
                   fruitBank={fruitBank}
                   loadout={loadout}
@@ -4365,32 +4242,53 @@ export default function App() {
               )}
           </AnimatePresence>
 
+          {menu && gameState.status==='START' && <FlightMenu stages={STAGES} names={STAGES_JP} cleared={cleared} ura={uraUnlocked}
+            ratings={ratings} difficulty={difficulty} setDifficulty={setDifficulty} sensitivity={sensitivity} setSensitivity={setSensitivity}
+            onStart={chooseStage} close={()=>setMenu(false)} daily={daily} />}
+          {farmOpen && gameState.status === 'START' && (
+            <MyFarm name={farmName} rename={setFarmName} level={farmLevel} balance={fruitBank} titles={titles} active={activeTitle.id}
+              unread={unread} grow={advanceFarm}
+              markSeen={() => setSeenTitles(titles.filter(t => t.earned).map(t => t.id))}
+              equip={id => { setSelectedTitle(id); soundManager.playButtonClick(); }}
+              close={() => { setFarmOpen(false); soundManager.playButtonClick(); }}
+            />
+          )}
           {/* Game Guide overlay */}
           <AnimatePresence>
             {showGuide && (gameState.status === 'START' || (isPaused && canPause)) && (
               <GameGuide
+                difficulty={difficulty}
                 key="guide"
+                initialTab={showGuide}
+                badges={badges}
+                harvest={harvest}
                 totalScore={totalScore}
                 highScore={highScore}
                 onClose={() => {
                   soundManager.playButtonClick();
-                  setShowGuide(false);
+                  setShowGuide(null);
                 }}
               />
             )}
           </AnimatePresence>
         </div>
 
+        {/* Landscape only: the side pad also supports relative movement. */}
+        <div className="flight-pad touch-none" {...dragHandlers}>
+          <Move size={36} aria-hidden="true" />
+          <span>ここをなぞって移動</span>
+        </div>
+
         {/* Dedicated Bottom HUD Bar: Drone Level / Overboost, Equipped Items & Pause/Audio Controls */}
-        <div className="w-full bg-white border-t-2 border-amber-200 px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+        <div className="flight-controls w-full bg-white border-t-2 border-amber-200 px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+          {gameState.status === 'START' && (
+            <FarmEntry name={farmName} level={farmLevel} title={activeTitle.name} fresh={unread.length}
+              disabled={farmOpen || !!showGuide || menu || showShop}
+              onOpen={() => { soundManager.unlock(); soundManager.playButtonClick(); setFarmOpen(true); }}
+            />
+          )}
           {/* Drone Power Level & Discrete Apple/Star Pips (bar-free so it's never confused with HP) */}
           {(() => {
-            const isMax = player.weaponLevel >= MAX_WEAPON_LEVEL;
-            const needed = isMax
-              ? OVERBOOST_EXP_NEEDED
-              : WEAPON_EXP_TABLE[player.weaponLevel] || 1;
-            const filledCount = Math.min(needed, Math.max(0, player.weaponExp));
-            const remaining = Math.max(0, needed - filledCount);
             return (
               <div
                 className={`flex flex-col justify-center px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-xl border shrink-0 ${
@@ -4400,8 +4298,8 @@ export default function App() {
                 }`}
                 title={
                   isMax
-                    ? `オーバーブースト Lv.${player.overboostLevel}（王林あと${remaining}こでさらに強化！）`
-                    : `ドローンの強さ Lv.${player.weaponLevel}（王林あと${remaining}こでLvUP！）`
+                    ? `オーバーブースト Lv.${player.overboostLevel}（${powerName}あと${remaining}こで${player.overboostLevel >= 6 ? "ボーナス" : "さらに強化"}！）`
+                    : `ドローンの強さ Lv.${player.weaponLevel}（${powerName}あと${remaining}こでLvUP！）`
                 }
               >
                 <div className="flex items-center justify-between gap-2 leading-none mb-0.5">
@@ -4458,9 +4356,9 @@ export default function App() {
                 ) : (
                   <div
                     className="flex items-center gap-1 leading-none"
-                    aria-label={`王林あと${remaining}こでレベルアップ`}
+                    aria-label={`${powerName}あと${remaining}こでレベルアップ`}
                   >
-                    <span className="text-[10px] sm:text-[11px] leading-none">🍏</span>
+                    <span className="text-[10px] sm:text-[11px] leading-none">{powerItem ? <ItemIcon item={powerItem}/> : '🍏'}</span>
                     <div className="flex items-center gap-0.5 sm:gap-1">
                       {Array.from({ length: needed }).map((_, i) => {
                         const isLit = i < filledCount;
@@ -4483,7 +4381,7 @@ export default function App() {
           })()}
 
           {/* Active Battle Items + Pause & Mute Controls */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="equipment flex flex-wrap items-center justify-center gap-1">
             {loadout.shieldCharges > 0 && (
               <div
                 className="flex items-center gap-0.5 bg-sky-50 border border-sky-200 rounded-lg px-1.5 py-1 text-sky-700 font-extrabold text-[11px] sm:text-xs tabular-nums whitespace-nowrap"
@@ -4494,10 +4392,10 @@ export default function App() {
               </div>
             )}
 
-            {(loadout.hasMagnet || upgrades.selectedDrone === 'MAGNET') && (
+            {hasMagnet && (
               <div
                 className="flex items-center justify-center bg-emerald-50 border border-emerald-200 rounded-lg px-1.5 py-1 text-emerald-700"
-                title="フルーツじしゃく装備中"
+                title="アイテムじしゃく装備中"
               >
                 <Magnet className="w-3.5 h-3.5 shrink-0" />
               </div>
@@ -4512,12 +4410,13 @@ export default function App() {
                 <span>{loadout.miniDrones}</span>
               </div>
             )}
-
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
             {loadout.bombs > 0 && (
               <button
                 type="button"
                 onClick={useBomb}
-                disabled={!canPause || isPaused}
+                disabled={!canPause || isPaused || announcingBoss}
                 aria-label="りんごボムをつかう"
                 title="りんごボム (Space / B)"
                 className="flex items-center justify-center gap-0.5 bg-rose-500 hover:bg-rose-600 disabled:opacity-45 disabled:cursor-not-allowed border border-rose-600 rounded-xl px-2 py-1 text-white font-extrabold text-xs active:scale-95 transition cursor-pointer whitespace-nowrap tabular-nums"
@@ -4527,76 +4426,48 @@ export default function App() {
               </button>
             )}
 
-            <div className="flex items-center gap-1 pl-0.5 border-l border-zinc-200">
-              <button
-                type="button"
-                onClick={togglePause}
-                disabled={!canPause}
-                aria-label={isPaused ? 'ゲームを再開する' : '一時停止する'}
-                title={isPaused ? '続ける' : '一時停止 (P / Esc)'}
-                className={`flex items-center justify-center rounded-xl px-1.5 sm:px-2 py-1 border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 whitespace-nowrap ${
-                  !canPause
-                    ? 'bg-zinc-50 border-zinc-200 text-zinc-300 cursor-not-allowed'
-                    : isPaused
-                    ? 'bg-amber-500 hover:bg-amber-600 border-amber-600 text-white active:scale-95 cursor-pointer'
-                    : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-700 active:scale-95 cursor-pointer'
-                }`}
-              >
-                {isPaused ? (
-                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
-                ) : (
-                  <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                )}
-              </button>
+            <button
+              type="button"
+              onClick={togglePause}
+              disabled={!canPause}
+              aria-label={isPaused ? 'ゲームを再開する' : '一時停止する'}
+              title={isPaused ? '続ける' : '一時停止 (P / Esc)'}
+              className={`flex items-center justify-center rounded-xl border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 whitespace-nowrap ${
+                !canPause
+                  ? 'bg-zinc-50 border-zinc-200 text-zinc-300 cursor-not-allowed'
+                  : isPaused
+                  ? 'bg-amber-500 hover:bg-amber-600 border-amber-600 text-white active:scale-95 cursor-pointer'
+                  : 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-amber-700 active:scale-95 cursor-pointer'
+              }`}
+            >
+              {isPaused ? (
+                <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current" />
+              ) : (
+                <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              )}
+            </button>
 
-              <button
-                type="button"
-                onClick={handleToggleMute}
-                aria-label={isMuted ? '音をオンにする' : '音をオフにする'}
-                title={isMuted ? '音：オフ' : '音：オン'}
-                className="flex items-center justify-center bg-sky-50 hover:bg-sky-100 border border-sky-300 rounded-xl px-1.5 sm:px-2 py-1 text-sky-700 active:scale-95 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 whitespace-nowrap"
-              >
-                {isMuted ? (
-                  <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-400" />
-                ) : (
-                  <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600" />
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleToggleMute}
+              aria-label={isMuted ? '音をオンにする' : '音をオフにする'}
+              title={isMuted ? '音：オフ' : '音：オン'}
+              className="sound-control flex items-center justify-center bg-sky-50 hover:bg-sky-100 border border-sky-300 rounded-xl text-sky-700 active:scale-95 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 whitespace-nowrap"
+            >
+              {isMuted ? (
+                <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-zinc-400" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600" />
+              )}
+            </button>
           </div>
         </div>
       </div>
 
       {/* Side Reference Panel (Desktop Only) */}
-      <aside className="hidden xl:flex flex-col gap-5 ml-10 w-72">
+      <aside className={`hidden xl:flex flex-col gap-5 ml-10 w-72 ${isPaused ? 'invisible' : ''}`}>
         <div className="bg-white/95 rounded-2xl p-5 shadow-lg border border-emerald-200/80">
-          <h3 className="text-base font-extrabold text-emerald-700 mb-3 flex items-center gap-2">
-            <Bug className="w-5 h-5" /> {inUraWorld ? 'うらステージの虫たち' : 'わるい虫たち'}
-          </h3>
-          <div className="space-y-3">
-            {(inUraWorld
-              ? [
-                  { icon: '🕷️', name: 'クモ', desc: 'ゆらゆら動いてねらいうち' },
-                  { icon: '🦇', name: 'コウモリ', desc: 'ななめに素早く飛んでくる' },
-                  { icon: '🦂', name: 'サソリ', desc: 'かたくて2本のたまをうつ' },
-                  { icon: '🦠', name: 'カビ', desc: 'たくさんたまを当てよう' },
-                ]
-              : [
-                  { icon: '🐛', name: 'イモムシ', desc: 'ゆっくり動くよ' },
-                  { icon: '🐞', name: 'カメムシ', desc: 'たまを出してくるよ' },
-                  { icon: '🐦', name: '鳥', desc: 'とっても速いよ！' },
-                  { icon: '🦠', name: 'カビ', desc: 'たくさんたまを当てよう' },
-                ]
-            ).map(pest => (
-              <div key={pest.name} className="flex items-center gap-3">
-                <span className="text-2xl leading-none">{pest.icon}</span>
-                <div>
-                  <div className="text-sm font-bold text-zinc-800">{pest.name}</div>
-                  <div className="text-xs text-zinc-600 font-bold leading-tight">{pest.desc}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <EnemyGuide stage={gameState.stage} rush={rush} bossFirst={gameState.status === 'BOSS_BATTLE'} />
           <div className={`mt-3 pt-2.5 border-t border-emerald-100 rounded-xl p-2.5 border ${pilotRank.bgColor} ${pilotRank.borderColor}`}>
             <div className="flex items-center justify-between gap-1 text-xs font-extrabold tabular-nums">
               <span className={pilotRank.textColor}>
@@ -4609,37 +4480,21 @@ export default function App() {
             </div>
             <p className="mt-1 text-[10px] font-bold text-zinc-600 leading-snug tabular-nums">
               {nextPilotRank
-                ? `つぎまで あと${(nextPilotRank.minScore - totalScore).toLocaleString()}点（ランクUPで🍎+5！）`
+                ? `つぎまで あと${(nextPilotRank.minScore - totalScore).toLocaleString()}点（ランクUPでコイン+5！）`
                 : '最高ランク達成！'}
             </p>
           </div>
           <p className="mt-2.5 text-[11px] font-extrabold text-emerald-700 leading-snug">
-            🔥 連続で倒すとコンボ得点UP！15匹ごとに🍎+3＆ボーナス！
+            🔥 連続で倒すとコンボ得点UP！15体ごとにコイン+3＆ボーナス！
           </p>
         </div>
 
         <div className="bg-white/95 rounded-2xl p-5 shadow-lg border border-amber-200/80">
           <h3 className="text-base font-extrabold text-orange-600 mb-3 flex items-center gap-2">
-            <Leaf className="w-5 h-5" /> りんご と もも
+            <Leaf className="w-5 h-5" /> 今のステージのアイテム
           </h3>
-          <div className="space-y-3">
-            {[
-              { icon: '🍎', name: 'ふじ', desc: '元気（HP）が回復します。', flip: false },
-              { icon: '🍏', name: '王林', desc: '集めるとドローンがだんだんパワーアップ（Lv.1〜10）。', flip: false },
-              { icon: '🍑', name: 'もも', desc: '川から流れてくるよ！スピードがアップします。', flip: true },
-              { icon: '🌈', name: 'フルーツフィーバー', desc: '果物を14こ集めると無敵＋連射！たまった果物は農園ショップで使えるよ。', flip: false },
-            ].map(item => (
-              <div key={item.name} className="flex gap-3 items-center">
-                <span className={`text-2xl leading-none inline-block ${item.flip ? 'rotate-180' : ''}`}>
-                  {item.icon}
-                </span>
-                <div>
-                  <div className="text-xs font-bold text-zinc-800">{item.name}</div>
-                  <div className="text-[11px] text-zinc-600 font-bold leading-tight">{item.desc}</div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <SeasonGuide stage={gameState.stage} difficulty={difficulty} />
+          <p className="text-xs mt-3 font-bold">🌈 14こ集めると無敵＋連射！ 農園コインはショップと自分の農園で使えるよ。</p>
         </div>
       </aside>
     </div>
