@@ -284,8 +284,8 @@ const Clue: FC<JobProps> = ({ say, miss, done }) => {
     <div className="school-choice" style={{ background: 'linear-gradient(#a9e4ff,#6fbf66)' }}>
       <p><small>手がかり {n + 1} / {rounds.length}</small><br /><span className="text-xl">{round.icon}</span> {round.text}</p>
       <div>
-        {round.choices.map(bug => (
-          <button type="button" key={bug.art} disabled={solved && bug.art !== round.art} className="school-suspect" onClick={() => {
+        {round.choices.filter(bug => !solved || bug.art === round.art).map(bug => (
+          <button type="button" key={bug.art} className="school-suspect" onClick={() => {
             if (solved) return;
             if (bug.art !== round.art) return miss(`${bug.name}ではなさそう。${bug.fact}`);
             soundManager.playCorrect();
@@ -295,14 +295,14 @@ const Clue: FC<JobProps> = ({ say, miss, done }) => {
             <BugImage bug={bug} />{bug.name}
           </button>
         ))}
-      </div>
-      {solved && <div><button type="button" className="school-next" onClick={() => {
+        {solved && <button type="button" className="school-next" onClick={() => {
         soundManager.playButtonClick();
         if (n + 1 === rounds.length) return done('ぜんぶ解決！ 農家さんも、葉や幹の小さな変化を見のがさないように見回っているよ。');
         setN(n + 1);
         setSolved(false);
         say('次の手がかりだよ。だれのしわざかな？');
-      }}>{n + 1 < rounds.length ? '次の手がかりへ' : '報告する'}</button></div>}
+      }}>{n + 1 < rounds.length ? '次の手がかりへ' : '報告する'}</button>}
+      </div>
     </div>
   );
 };

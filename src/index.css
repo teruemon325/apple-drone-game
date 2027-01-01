@@ -1021,7 +1021,6 @@ canvas {
 .school-gate button {min-height:56px; padding:0 30px; border-radius:28px; border:3px solid white; background:#ea580c; color:white; font-size:18px; box-shadow:0 6px 16px #0006; cursor:pointer}
 .school-choice .school-suspect {display:flex; flex-direction:column; align-items:center; gap:2px; font-size:12px; min-width:0}
 .school-suspect > span {font-size:40px; line-height:56px}
-.school-suspect:disabled {opacity:.35}
 .school-choice button svg {width:70px; max-width:100%; display:block; margin:auto}
 .school-chart {display:flex; gap:4px; width:100%; max-width:330px}
 .school-chart li {flex:1; padding:8px 0; border-radius:10px; border:3px solid #fff; color:#1c1917; font-size:14px}
