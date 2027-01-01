@@ -1,3 +1,4 @@
+import { renderScale } from './renderScale';
 import type { DroneId } from './types';
 
 type Brush = CanvasRenderingContext2D;
@@ -249,8 +250,8 @@ export function drawDrone(c: Brush, id: DroneId, time: number, level: number) {
   c.save();
   c.imageSmoothingQuality = 'high';
   c.shadowColor = '#03091a99';
-  c.shadowBlur = 3;
-  c.shadowOffsetY = 3;
+  c.shadowBlur = 3 * renderScale(c);
+  c.shadowOffsetY = 3 * renderScale(c);
   c.drawImage(hull, -42, -42, 84, 84);
   c.restore();
   const spin = time * (0.018 + 0.0015 * level + (id === 'SPEEDSTER' ? 0.009 : 0));

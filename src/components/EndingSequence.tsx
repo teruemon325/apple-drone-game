@@ -15,9 +15,9 @@ import {
 import { soundManager } from '../sound';
 import { getPilotRank } from '../ranks';
 import { ScoreBreakdown } from '../types';
-import peaceOrchardUrl from '../assets/images/ending_peace_orchard_1798688374683.jpg';
-import harvestFestivalUrl from '../assets/images/ending_harvest_festival_1798688374758.jpg';
-import starryFinaleUrl from '../assets/images/ending_starry_finale_1798688374549.jpg';
+import peaceOrchardUrl from '../assets/images/ending-peace-orchard.webp';
+import harvestFestivalUrl from '../assets/images/ending-harvest-festival.webp';
+import starryFinaleUrl from '../assets/images/ending-starry-finale.webp';
 
 interface EndingSequenceProps {
   farmName: string;
@@ -555,7 +555,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                           </span>
                           {boss.name}
                         </div>
-                        <p className="text-[10px] sm:text-[11px] font-bold text-zinc-600 leading-tight mt-0.5">
+                        <p className="text-[11px] font-bold text-zinc-600 leading-tight mt-0.5">
                           {boss.line}
                         </p>
                       </div>
@@ -629,7 +629,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                   {/* Stats Summary Row */}
                   <div className="grid grid-cols-3 gap-2 pt-2.5 pb-2 border-y border-amber-200/90">
                     <div>
-                      <div className="text-[10px] sm:text-xs font-bold text-zinc-500">
+                      <div className="text-[11px] sm:text-xs font-bold text-zinc-500">
                         {isPreview ? 'ハイスコア' : 'スコア'}
                       </div>
                       <div className="text-sm sm:text-lg font-extrabold text-orange-600 tabular-nums">
@@ -637,7 +637,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                       </div>
                     </div>
                     <div className="border-x border-amber-200/80 px-1">
-                      <div className="text-[10px] sm:text-xs font-bold text-zinc-500">
+                      <div className="text-[11px] sm:text-xs font-bold text-zinc-500">
                         クリアランク
                       </div>
                       <div className="text-sm sm:text-lg font-extrabold text-amber-600 flex items-center justify-center gap-0.5">
@@ -646,7 +646,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] sm:text-xs font-bold text-zinc-500">
+                      <div className="text-[11px] sm:text-xs font-bold text-zinc-500">
                         {isPreview ? '花火' : 'アイテム'}
                       </div>
                       <div className="text-sm sm:text-lg font-extrabold text-rose-600 tabular-nums">
@@ -657,7 +657,7 @@ export const EndingSequence: React.FC<EndingSequenceProps> = ({
 
                   {!isPreview && (
                     <div className="mt-2 space-y-1.5 text-[11px] sm:text-xs font-bold text-zinc-600 tabular-nums">
-                      <div className="bg-amber-100/60 rounded-xl px-2.5 py-1.5 text-[10px] sm:text-[11px] text-zinc-700 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
+                      <div className="bg-amber-100/60 rounded-xl px-2.5 py-1.5 text-[11px] text-zinc-700 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
                         <span>敵・ボス（{bugsDefeated}体）+{scoreBreakdown.bugs.toLocaleString()}</span>
                         <span aria-hidden="true">·</span>
                         <span>アイテム（{harvestCount}こ）+{scoreBreakdown.fruits.toLocaleString()}</span>

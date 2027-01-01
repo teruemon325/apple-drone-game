@@ -27,7 +27,7 @@ export function FarmEntry({
         <span className="block text-[13px]">
           農園・称号{' '}
           {fresh > 0 && (
-            <span className="bg-rose-600 rounded-md text-white px-1 text-[10px]">新着 {fresh}</span>
+            <span className="bg-rose-600 rounded-md text-white px-1 text-[11px]">新着 {fresh}</span>
           )}
         </span>
         {name && <bdi className="block truncate text-[11px] text-emerald-950">{name}</bdi>}
@@ -219,14 +219,14 @@ export function MyFarm({
               <Award size={17} />
               称号 {earned.length}/{titles.length}
               {unread.length > 0 && (
-                <span className="bg-rose-600 text-white rounded-full px-1.5 text-[10px]">新着</span>
+                <span className="bg-rose-600 text-white rounded-full px-1.5 text-[11px]">新着</span>
               )}
             </button>
           </nav>
           {showTitles ? (
             <div key="titles" className="min-h-0 flex-1 overflow-y-auto p-2 space-y-1.5">
               <p role="status" className="font-extrabold text-center text-sm text-indigo-950">
-                使用中の称号「{current.name}」
+                使用中の称号「<ruby>{current.name}<rt className="text-[9px]">{current.reading}</rt></ruby>」
               </p>
               <p className="text-center text-xs text-stone-600">
                 獲得した称号を選ぶと、ホームと認定証に表示されるよ。
@@ -247,7 +247,7 @@ export function MyFarm({
                   )}
                   <span className="flex-1 text-left">
                     <span className="block text-sm font-extrabold">
-                      {t.name} {newIds.includes(t.id) && <small className="text-rose-700">新着</small>}
+                      <ruby>{t.name}<rt className="text-[9px]">{t.reading}</rt></ruby> {newIds.includes(t.id) && <small className="text-rose-700">新着</small>}
                     </span>
                     <span className="text-[11px] text-stone-600">{t.task}</span>
                   </span>

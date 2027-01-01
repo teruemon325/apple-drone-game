@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, PointerEvent, RefObject, SetStateAction } from 'react';
 import type { Player } from './types';
+import { FIELD_HEIGHT, FIELD_WIDTH } from './renderScale';
 import { soundManager } from './sound';
 
 interface Drag {
@@ -40,7 +41,7 @@ export function useDroneDrag(
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = {
       id: e.pointerId, x: e.clientX, y: e.clientY,
-      scaleX: field.width / rect.width, scaleY: field.height / rect.height,
+      scaleX: FIELD_WIDTH / rect.width, scaleY: FIELD_HEIGHT / rect.height,
     };
   }
 
@@ -55,8 +56,8 @@ export function useDroneDrag(
     d.y = e.clientY;
     setPlayer(prev => ({
       ...prev,
-      x: Math.max(25, Math.min(field.width - 25, prev.x + moveX)),
-      y: Math.max(25, Math.min(field.height - 25, prev.y + moveY)),
+      x: Math.max(25, Math.min(FIELD_WIDTH - 25, prev.x + moveX)),
+      y: Math.max(25, Math.min(FIELD_HEIGHT - 25, prev.y + moveY)),
     }));
   }
 

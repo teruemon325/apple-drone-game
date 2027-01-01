@@ -12,7 +12,7 @@ const legacyKeys = [
 
 type Data = Record<string, string>;
 export type PlayerSave = { id: string; name: string; generation: number; data: Data };
-export type GameStorage = Pick<Storage, 'getItem' | 'setItem'>;
+export type GameStorage = Pick<Storage, 'getItem' | 'setItem'> & { snapshot: () => Data };
 
 function read(db: Storage, id: string): PlayerSave | null {
   const raw = db.getItem(PREFIX + id);
@@ -62,7 +62,7 @@ export function currentPlayer(db: Storage, player: PlayerSave) {
   return latest;
 }
 
-export function saveName(db: Storage, input: string, player?: PlayerSave) {
+export function saveName(db: Storage, input: string, player?: PlayerSave, data: Data = {}) {
   const name = input.trim().normalize();
   const players = listPlayers(db);
   if (!name || [...name].length > NAME_LIMIT || /[\p{Cc}\p{Cf}]/u.test(name)) {
@@ -75,7 +75,7 @@ export function saveName(db: Storage, input: string, player?: PlayerSave) {
   if (player) return write(db, { ...currentPlayer(db, player), name });
   if (players.length >= MAX_PLAYERS) throw new Error('登録できるのは6人までです。');
   const id = 'p' + Date.now() + '-' + crypto.getRandomValues(new Uint32Array(1))[0];
-  return write(db, { id, name, generation: 0, data: {} });
+  return write(db, { id, name, generation: 0, data });
 }
 
 export function changeRecord(db: Storage, player: PlayerSave, action: 'reset' | 'delete') {
@@ -90,6 +90,7 @@ export function gameStorage(db: Storage | null, player: PlayerSave | null, onErr
   const data = { ...player?.data };
   return {
     getItem(key) { return data[key] ?? null; },
+    snapshot: () => ({ ...data }),
     setItem(key, value) {
       if (data[key] === value) return;
       data[key] = value;

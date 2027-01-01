@@ -408,11 +408,11 @@ canvas {
   flex-direction: column;
   gap: 1px;
   border-radius: 16px;
-  font-size: clamp(10px, 3cqw, 13px) !important;
+  font-size: clamp(11px, 3cqw, 13px) !important;
 }
 @media (orientation: landscape) and (max-height: 600px) {
   .title-actions > button:nth-child(n+2):nth-child(-n+4) {
-    font-size: clamp(10px, 1.9cqw, 12px) !important;
+    font-size: clamp(11px, 1.9cqw, 12px) !important;
   }
 }
 
@@ -674,7 +674,7 @@ canvas {
 .flight-controls .farm-entry {container-type:inline-size}
 @container (max-width:245px) {
   .flight-controls .farm-entry .farm-scene {width:23%}
-  .flight-controls .farm-entry span.text-emerald-800 {font-size:10px}
+  .flight-controls .farm-entry span.text-emerald-800 {font-size:11px}
   .flight-controls .farm-entry svg:not(.farm-scene) {width:14px}
 }
 
@@ -841,6 +841,12 @@ canvas {
 .player-list small {display:block; color:#475569; font-size:11px}
 .player-fruit {font-size:24px}
 .player-settings {width:44px; color:#047857}
+.player-restore {
+  display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px;
+  font-size:13px; color:#047857; text-decoration:underline; text-underline-offset:3px; cursor:pointer;
+}
+.player-panel .player-restore input {position:absolute; width:1px; height:1px; padding:0; margin:0; border:0; opacity:0}
+.player-restore:focus-within {outline:3px solid #fbbf24; border-radius:12px}
 .player-remove {color:#be123c; border:1px solid #fecdd3}
 .player-danger {background:#be123c; color:white}
 .player-switch {min-width:0; min-height:36px; font-size:13px; padding:3px 9px; font-weight:800}
@@ -883,9 +889,9 @@ canvas {
   font-size:clamp(16px,4.5cqw,21px);
 }
 .resume-run {padding:5px 2px}
-.resume-run small {display:block; font-size:clamp(10px,2.8cqw,12px); color:#562003}
+.resume-run small {display:block; font-size:clamp(11px,2.8cqw,12px); color:#562003}
 @media (orientation:landscape) and (max-width:740px) {
-  .resume-run small {font-size:10px}
+  .resume-run small {font-size:11px}
 }
 .new-run, .stage-home {background:#fff; color:#065f46; border:2px solid #a7f3d0; font-size:clamp(12px,3.4cqw,15px)}
 .stage-actions {
@@ -897,7 +903,7 @@ canvas {
 .stage-actions button {display:flex; align-items:center; justify-content:center; gap:2px; min-width:0}
 .stage-actions .stage-home, .stage-shop {
   flex-direction:column;
-  font-size:clamp(10px,3cqw,14px);
+  font-size:clamp(11px,3cqw,14px);
   padding:4px 0;
 }
 .stage-shop {background:#fde047; border:2px solid #fbbf24; color:#422006}
