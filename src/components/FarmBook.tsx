@@ -217,9 +217,9 @@ export function FarmBook({ harvest, bugBook, badges, difficulty }: { harvest: Ha
       ) : (
         <>
           <header className="flex items-center gap-2 bg-gradient-to-r from-sky-100 to-emerald-50 pt-2 px-2 rounded-xl">
-            <img src={terubo} alt="テルボ" className="size-20 shrink-0" />
+            <img src={terubo} alt="ファムロボくん" className="size-20 shrink-0" />
             <div>
-              <p className="text-teal-800">テルボの農園教室</p>
+              <p className="text-teal-800">ファムロボくんの農園教室</p>
               <h3 className="text-base">{tab === 3 ? 'りんご畑の1年' : '農業で働くドローン'}</h3>
             </div>
           </header>

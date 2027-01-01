@@ -95,7 +95,7 @@ export const FestivalResult: FC<ResultProps> = ({ score, season, progress, befor
         <div className="festival-hero">
           <h2>{fresh ? (before ? '新記録！' : 'はじめての記録！') : 'おつかれさま！'}</h2>
           <div className="festival-terubo">
-            <img src={terubo} alt={fresh ? 'よろこぶテルボ' : 'テルボ'} />
+            <img src={terubo} alt={fresh ? 'よろこぶファムロボくん' : 'ファムロボくん'} />
             <p>{fresh && <b>{before ? 'やったね！ すごいよ！ ' : 'すてきなデビューだね！ '}</b>}{encourage(news)}</p>
           </div>
           <div className="festival-score">

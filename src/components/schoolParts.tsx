@@ -11,7 +11,7 @@ export type JobProps = {
   variety: AppleVariety;
   /** What the player has met in flight; known insects give a hint. */
   bugBook: BugBook;
-  /** Terubo is pleased, unless it is only a friendly nudge. */
+  /** Famurobo-kun is pleased, unless it is only a friendly nudge. */
   say: (text: string, mood?: 'happy' | 'hint') => void;
   miss: (text: string) => void;
   done: (text: string) => void;

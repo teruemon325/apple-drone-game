@@ -162,7 +162,7 @@ export function PlayerLobby({ db }: { db: Storage | null }) {
             {audio === 'idle' ? <Music size={16} /> : audio === 'on' ? <Volume2 size={16} /> : <VolumeX size={16} />}
             {audio === 'idle' ? '音を出す' : audio === 'on' ? '音あり' : '消音中'}
           </button>
-          <img src={terubo} alt="りんごを持って手を振るテルボ" />
+          <img src={terubo} alt="りんごを持って手を振るファムロボくん" />
           <strong><span>わくわくハイテク農園</span>りんご畑へドローン出動！</strong>
         </div>
         <div className="player-panel" key={page.view}>

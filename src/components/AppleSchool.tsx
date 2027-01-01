@@ -21,9 +21,9 @@ export function SchoolShelf({ record, start }: { record: SchoolRecord; start: (i
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-2 space-y-2">
       <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-2">
-        <img src={terubo} alt="テルボ" className="size-14 shrink-0" />
+        <img src={terubo} alt="ファムロボくん" className="size-14 shrink-0" />
         <p className="text-xs leading-relaxed">
-          <b className="block text-sm text-emerald-900">テルボのりんごづくり教室</b>
+          <b className="block text-sm text-emerald-900">ファムロボくんの<span className="inline-block">りんごづくり教室</span></b>
           枝切りから収穫まで、本物の農家さんの1年を体験！ 品種で仕事が変わるよ。
         </p>
       </div>
@@ -134,7 +134,7 @@ export function AppleLesson({ variety, grown, bugBook, close, finish }: {
             </dl>
             <p className="text-sm text-amber-900">ごほうび <Coin /> ＋{result.coins}枚</p>
             <div className="flex items-center gap-2 rounded-2xl bg-white p-2 text-left text-xs leading-relaxed">
-              <img src={terubo} alt="テルボ" className="size-12 shrink-0" />
+              <img src={terubo} alt="ファムロボくん" className="size-12 shrink-0" />
               <p>{advice ? `次のコツは「${advice.name}」。${advice.tip}` : 'かんぺき！ キミはもう、りんごづくりの名人だね！'}</p>
             </div>
           </div>
@@ -157,7 +157,7 @@ export function AppleLesson({ variety, grown, bugBook, close, finish }: {
           </div>
           <div className="school-talk" data-mood={complete ? 'done' : talk.mood}>
             <span className="school-terubo" key={complete ? 'done' : talk.n}>
-              <img src={terubo} alt={complete ? 'よろこぶテルボ' : 'テルボ'} />
+              <img src={terubo} alt={complete ? 'よろこぶファムロボくん' : 'ファムロボくん'} />
               {complete || talk.mood ? <i aria-hidden="true">{complete ? '🎉' : talk.mood === 'hint' ? '💡' : '✨'}</i> : null}
             </span>
             <div className="min-w-0 flex-1">

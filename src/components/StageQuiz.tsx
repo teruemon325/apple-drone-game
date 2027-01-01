@@ -47,7 +47,7 @@ export const StageQuiz: FC<Props> = ({ stage, stars, question: q, onReward, onCo
         <div className="quiz-card rounded-3xl bg-amber-50 p-3 sm:px-5 shadow-lg border-2 border-white">
           <h2 className="flex justify-center gap-1 text-emerald-800 items-center text-base">
             <Icon size={20} />
-            テルボの{q.topic}クイズ
+            <span className="text-balance">ファムロボくんの<wbr />{q.topic}クイズ</span>
           </h2>
           <p className="text-base sm:text-lg text-slate-800 leading-snug text-balance my-2 font-extrabold">
             {q.prompt}
@@ -78,7 +78,7 @@ export const StageQuiz: FC<Props> = ({ stage, stars, question: q, onReward, onCo
                     : `おしい！ 正解は${q.correct === 0 ? 'A' : 'B'}だよ`}
                 </strong>
                 <div className="mt-1 flex items-center gap-2 text-left">
-                  <img className="size-16 shrink-0 object-contain" alt="テルボ" src={terubo} />
+                  <img className="size-16 shrink-0 object-contain" alt="ファムロボくん" src={terubo} />
                   <p className="text-[12px] leading-snug text-slate-700">{q.fact}</p>
                 </div>
               </>

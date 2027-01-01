@@ -677,7 +677,7 @@ canvas {
   position: relative;
   container-type: inline-size;
 }
-/* Keep both bosses above the sign and the drone to the right of Terubo. */
+/* Keep both bosses above the sign and the drone to the right of Famurobo-kun. */
 .player-art::before, .player-art::after {
   content: "";
   position: absolute;
@@ -997,7 +997,7 @@ canvas {
 .title-menu button:active {transform:translateY(2px)}
 .title-terubo {display:flex; align-items:center; gap:4px; align-self:flex-start; max-width:100%; margin-bottom:-4px; text-align:left}
 .title-terubo img {width:clamp(54px,21cqw,104px); flex-shrink:0; filter:drop-shadow(0 3px 3px #06281f80)}
-.title-terubo span {position:relative; padding:5px 10px; border-radius:14px; background:#fffef5; border:2px solid #0f766e; color:#134e4a; font-size:clamp(11px,3.2cqw,14px); line-height:1.4}
+.title-terubo span {position:relative; white-space:pre-line; padding:5px 10px; border-radius:14px; background:#fffef5; border:2px solid #0f766e; color:#134e4a; font-size:clamp(11px,3.2cqw,14px); line-height:1.4}
 .title-terubo span::before {content:''; position:absolute; left:-7px; top:50%; width:10px; height:10px; background:inherit; border:inherit; border-width:0 0 2px 2px; transform:translateY(-50%) rotate(45deg)}
 .title-start {display:grid; gap:8px}
 .title-start.has-resume {grid-template-columns:2.3fr 1fr}

@@ -15,9 +15,9 @@ export function ItemIcon({ item }: { item: Item | Friend }) {
 export function PilotTip({ stage }: { stage: GameStage }) {
   return (
     <div className="flex gap-2 items-center bg-teal-50 border border-teal-200 rounded-xl p-2 text-[11px] sm:text-xs font-bold text-teal-950">
-      <img src={terubo} alt="テルボ" className="size-12 shrink-0" />
+      <img src={terubo} alt="ファムロボくん" className="size-12 shrink-0" />
       <div>
-        <p className="text-teal-700 font-extrabold">テルボのひとこと</p>
+        <p className="text-teal-700 font-extrabold">ファムロボくんのひとこと</p>
         {advice[stage]}
         {(stage === 'SPRING' || stage === 'SUMMER') && (
           <div className="flex items-center gap-x-2 flex-wrap mt-1">

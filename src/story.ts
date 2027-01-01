@@ -1,4 +1,4 @@
-// Short lines for Terubo and the bosses. In flight they share one narrow
+// Short lines for Famurobo-kun and the bosses. In flight they share one narrow
 // strip above the field, so each must stay within STRIP_LIMIT characters.
 import type { GameStage } from './types';
 

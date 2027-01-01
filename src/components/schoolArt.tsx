@@ -1,5 +1,5 @@
 // Original drawings for the apple growing lessons: dark outlines, clear
-// colours and soft shading, like Terubo and the bosses of the main game.
+// colours and soft shading, like Famurobo-kun and the bosses of the main game.
 import { memo, type CSSProperties, type FC, type ReactNode } from 'react';
 
 export type Season = 'winter' | 'spring' | 'summer' | 'autumn' | 'indoor';

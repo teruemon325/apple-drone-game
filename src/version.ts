@@ -3,6 +3,7 @@
 // Keep "version" in package.json the same (1.1 -> 1.1.0).
 export type Release = { version: string; date: string; notes: string[] };
 export const releases: Release[] = [
+  { version: '1.1', date: '2027-01-02', notes: ['農業支援AIロボットの名前が「ファムロボくん」になりました'] },
   { version: '1.0', date: '2027-01-01', notes: ['正式公開'] },
 ];
 export const releaseDate = (date: string) => {

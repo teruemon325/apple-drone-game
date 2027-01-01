@@ -110,10 +110,10 @@ export const GameGuide: React.FC<GameGuideProps> = ({
           {tab === 'HOWTO' && (
             <>
               <section className="flex items-center gap-1 rounded-2xl border border-emerald-100 bg-gradient-to-br from-sky-100 to-emerald-50 py-2 pr-2 text-emerald-950">
-                <img src={terubo} alt="テルボ" className="w-[32%] max-w-28 shrink-0" />
+                <img src={terubo} alt="ファムロボくん" className="w-[32%] max-w-28 shrink-0" />
                 <div className="text-xs font-bold leading-relaxed">
-                  <h3 className="text-base text-emerald-800">ボクはテルボ！</h3>
-                  <p>わくわくハイテク農園で働く農業支援AIロボットだよ。いっしょにドローンでりんご畑を守ろう！</p>
+                  <h3 className="text-base text-emerald-800">ボクは<span className="inline-block">ファムロボくん！</span></h3>
+                  <p>わくわくハイテク農園で働く農業支援AIロボットだよ。りんごづくりのことも、ドローンの操作も、まかせてね。いっしょにりんご畑を守ろう！</p>
                   <p className="mt-1 text-[11px] text-teal-700">テルえもんAIオフィス所属</p>
                 </div>
               </section>

@@ -3109,7 +3109,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
         )}
         {talk && canPause && !isPaused && !(notice && !announcingBoss) && (
           <div className="talk-strip" data-boss={!!talk.boss} role="status">
-            <img src={talk.boss ? bossSprite(gameState.stage).src : terubo} alt={talk.boss ? currentBossCfg.name : 'テルボ'} />
+            <img src={talk.boss ? bossSprite(gameState.stage).src : terubo} alt={talk.boss ? currentBossCfg.name : 'ファムロボくん'} />
             <span>{talk.text}</span>
           </div>
         )}
@@ -3352,7 +3352,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                <p className="relative text-sm mt-2">{rush?(isGrandFinale?'全ボス撃破！':'元気＋18 ・ 次のボスへ！'):isKing?'虫キングの逆襲を食い止めた！':mastered && isGrandFinale?'隠しステージ「虫キングの逆襲」解放！':mastered?'全8面達成！ オーロラ機を使えるよ！':currentBossCfg.name+' をたおした！'}</p>
                {!rush && <div className="relative mt-3 w-[88%] max-w-sm space-y-2 text-sm">
                  <p className="flex items-center gap-2 rounded-2xl bg-indigo-950/90 p-2"><img src={bossSprite(gameState.stage).src} alt={currentBossCfg.name} className="size-10 shrink-0 object-contain"/>{story[gameState.stage].defeat}</p>
-                 <p className="flex items-center gap-2 rounded-2xl bg-white p-2 text-emerald-900 [text-shadow:none]"><img src={terubo} alt="テルボ" className="size-10 shrink-0"/>{story[gameState.stage].cheer}</p>
+                 <p className="flex items-center gap-2 rounded-2xl bg-white p-2 text-emerald-900 [text-shadow:none]"><img src={terubo} alt="ファムロボくん" className="size-10 shrink-0"/>{story[gameState.stage].cheer}</p>
                </div>}
              </div>
             )}

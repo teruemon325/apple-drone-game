@@ -32,7 +32,7 @@ export const SchoolIcon = () => (
 
 type Page = 'stage' | 'festival' | 'school' | 'shop' | 'farm' | 'apples' | 'badges' | 'howto' | 'settings';
 const greetings = [
-  'ボクはテルボ！ いっしょにりんご畑を守ろう！',
+  'ボクはファムロボくん！\nいっしょにりんご畑を守ろう！',
   ...Object.values(apples).map(a => `${a.name}は、${a.fact}`),
   '下のりんご教室では、農家さんの1年を体験できるよ！',
 ];
@@ -58,7 +58,7 @@ export const TitleMenu: FC<{
     : 'おかえり！ 今日も元気に出動しよう！';
   return (
     <div className="title-menu">
-      <button type="button" className="title-terubo" aria-label="テルボに話しかける" onClick={() => setTap(tap + 1)}>
+      <button type="button" className="title-terubo" aria-label="ファムロボくんに話しかける" onClick={() => setTap(tap + 1)}>
         <img key={tap} src={terubo} alt="" />
         <span role="status">{tap ? greetings[(tap - 1) % greetings.length] : hello}</span>
       </button>
