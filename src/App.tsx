@@ -68,7 +68,7 @@ import {
   initialContinues, recovery, hitDamage, shotInterval, inHazard, crossStrike, modes,
   bombDamage, bossHit, starsFor, drawHazard, prepareHazard, type Difficulty, type Hazard,
 } from './balance';
-import { STAGES, MAX_WEAPON_LEVEL, checkpointFor, resumePlayer, validCheckpoint, type Checkpoint } from './checkpoint';
+import { STAGES, MAX_WEAPON_LEVEL, checkpointFor, powerUp, resumePlayer, stageAfter, validCheckpoint, type Checkpoint } from './checkpoint';
 import {
   isUraStage, STAGES_JP, STAGE_DURATION_MS, BOSS_CONFIG, STAGE_SPAWN_RATE,
   STAGE_COLLISION_DAMAGE, STAGE_BRIEFING,
@@ -881,12 +881,18 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
   // must never overwrite the departure snapshot while the stage is running.
   const departure = useRef<Checkpoint | null>(null);
   const briefingPlayer = gameState.status === 'STAGE_INTRO' ? player : null;
+  // The shop is open on the results screen as well.
+  const clearedPlayer = gameState.status === 'QUIZ' || gameState.status === 'STAGE_CLEAR' ? player : null;
   useEffect(() => {
     if (season !== null) return;
     const { stage, status, continuesLeft } = gameState;
     if (briefingPlayer) {
       departure.current = checkpointFor(stage, difficulty, rush, continuesLeft, upgrades, briefingPlayer);
       setCheckpoint(departure.current);
+    } else if (!rush && stageAfter(stage) && (clearedPlayer || status === 'VICTORY')) {
+      // Saved as soon as the boss falls, so closing the game never repeats a cleared stage.
+      setCheckpoint(checkpointFor(stageAfter(stage)!, difficulty, false, continuesLeft, upgrades,
+        powerUp(clearedPlayer ?? playerRef.current)));
     } else if (rush && status === 'PLAYING' && departure.current?.stage !== stage) {
       // Subsequent boss rush rounds skip the briefing.
       departure.current = checkpointFor(stage, difficulty, true, continuesLeft, upgrades, playerRef.current);
@@ -898,7 +904,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
     } else if ((status === 'VICTORY' && (stage === 'URA_FINAL' || stage === 'KING')) || status === 'ENDING' || status === 'RUSH_CLEAR') {
       setCheckpoint(null);
     }
-  }, [briefingPlayer, gameState.status, gameState.stage, gameState.continuesLeft, difficulty, rush, upgrades, season, setCheckpoint]);
+  }, [briefingPlayer, clearedPlayer, gameState.status, gameState.stage, gameState.continuesLeft, difficulty, rush, upgrades, season, setCheckpoint]);
 
   const startRun = (startingStage: GameStage, startWeaponLevel: number, bossRush=false, saved?: Checkpoint, festival=false) => {
     if (!saved && !festival && checkpoint && gameState.status === 'START' &&
@@ -3023,21 +3029,6 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
 
   useEffect(() => canvasRef.current ? watchCanvasSize(canvasRef.current) : undefined, []);
 
-  const powerUp = (prev: Player): Player => {
-    const leveled = prev.weaponLevel < MAX_WEAPON_LEVEL;
-    return {
-      ...prev,
-      weaponLevel: leveled ? prev.weaponLevel + 1 : MAX_WEAPON_LEVEL,
-      weaponExp: 0,
-      overboostLevel: leveled ? prev.overboostLevel : prev.overboostLevel + 1,
-    };
-  };
-  // "Continue" then opens the next stage, not the one just cleared.
-  const homeAfterClear = () => {
-    const next = STAGES[STAGES.indexOf(gameState.stage) + 1];
-    if (next) setCheckpoint(checkpointFor(next, difficulty, false, gameState.continuesLeft, upgrades, powerUp(player)));
-    returnToTitle();
-  };
   const nextStage = () => {
     if (gameState.stage === 'KING') return returnToTitle();
     soundManager.unlock();
@@ -3550,7 +3541,7 @@ export default function App({ playerName, initiallyMuted, onSwitch }: {
                     ショップ <Coin />{fruitBank}
                   </button>}
                   {!isKing && !isGrandFinale && (
-                    <button type="button" onClick={homeAfterClear}
+                    <button type="button" onClick={returnToTitle}
                       className="flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full border-2 border-white/80 px-1 text-[13px] font-extrabold text-white active:scale-95">
                       <Home size={16} />タイトルに戻る
                     </button>

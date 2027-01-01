@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { checkpointFor, resumePlayer, validCheckpoint } from '../src/checkpoint';
+import { checkpointFor, powerUp, resumePlayer, stageAfter, validCheckpoint } from '../src/checkpoint';
 import type { PermanentUpgrades, Player } from '../src/types';
 
 const upgrades: PermanentUpgrades = {
@@ -47,4 +47,15 @@ test('secret boss checkpoints are separate from the eight-stage rush', () => {
   assert(validCheckpoint({ ...entry, stage: 'KING' }));
   assert(!validCheckpoint({ ...entry, stage: 'KING', rush: true }));
   assert(validCheckpoint({ ...entry, stage: 'FINAL', rush: true }));
+});
+
+test('a cleared stage leads to the next one with a single power-up', () => {
+  assert.equal(stageAfter('SPRING'), 'SUMMER');
+  assert.equal(stageAfter('FINAL'), 'URA_SPRING');
+  assert.equal(stageAfter('URA_FINAL'), undefined);
+  assert.equal(stageAfter('KING'), undefined);
+  const up = powerUp({ ...base, weaponLevel: 9, weaponExp: 3 });
+  assert.deepEqual([up.weaponLevel, up.weaponExp, up.overboostLevel], [10, 0, 0]);
+  assert.deepEqual([powerUp(up).weaponLevel, powerUp(up).overboostLevel], [10, 1]);
+  assert(validCheckpoint(checkpointFor('SUMMER', 'easy', false, 2, upgrades, up)));
 });

@@ -32,6 +32,21 @@ export function checkpointFor(stage: GameStage, difficulty: Difficulty, rush: bo
   };
 }
 
+/** The power a drone gains between two stages. */
+export function powerUp(player: Player): Player {
+  const leveled = player.weaponLevel < MAX_WEAPON_LEVEL;
+  return {
+    ...player,
+    weaponLevel: leveled ? player.weaponLevel + 1 : MAX_WEAPON_LEVEL,
+    weaponExp: 0,
+    overboostLevel: leveled ? player.overboostLevel : player.overboostLevel + 1,
+  };
+}
+
+/** The stage that follows a cleared one, or undefined after the last and the hidden stage. */
+export const stageAfter = (stage: GameStage): GameStage | undefined =>
+  stage === 'KING' ? undefined : STAGES[STAGES.indexOf(stage) + 1];
+
 export function validCheckpoint(save: Checkpoint | null): boolean {
   if (!save?.stats?.scoreBreakdown) return false;
   const p = save.stats;
